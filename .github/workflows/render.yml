@@ -21,15 +21,17 @@ jobs:
           for z in *.zip; do [ -f "$z" ] && unzip -o -q "$z"; done
           python3 - <<'PY'
           import glob, json, os, sys
-          machines = {'NOT_NOW_short': 6, 'LEFT_HERE': 8, 'LEFT_HERE_short': 6}; films = []; draw = []
+          only = set(open('RENDER.txt').read().split()) if os.path.exists('RENDER.txt') else set()   # which films to draw; empty means all
+          machines = {'DAD_LOOK_4K': 20, 'NOT_NOW_short': 6, 'LEFT_HERE': 8, 'LEFT_HERE_short': 6}; films = []; draw = []
           for p in sorted(glob.glob('**/render.py', recursive=True)):
               d = os.path.dirname(p) or '.'; g = {}
               if not os.path.exists(d + '/cuts.py') or not os.path.exists(d + '/requirements.txt'): sys.exit(f'{d}: files are missing. One of the zip files was not uploaded.')
               exec(open(d + '/cuts.py').read(), g)
-              need = ['assets/instruments.zip', 'fonts', 'film.py', 'sound.py'] + (['assets/folk.zip'] + [f'assets/relief_{k}{i}.png' for k in 'wg' for i in range(3)] if os.path.exists(d + '/engine.c') else ['assets/folk.zip'])
+              need = ['assets/instruments.zip', 'fonts', 'film.py', 'sound.py'] + (['assets/folk.zip'] + [f'assets/relief_{k}{i}.png' for k in 'wg' for i in range(3)] if os.path.exists(d + '/engine.c') else ['assets/folk.zip'] if os.path.exists(d + '/relief.c') else [])
               gone = [n for n in need if not os.path.exists(f'{d}/{n}')]
               if gone: sys.exit(f'{d}: missing {gone}. One of the zip files was not uploaded.')
               for k in g['CUT']:
+                  if only and g['NAME'][k] not in only: continue
                   n = machines.get(g['NAME'][k], 6); t = g['NAME'][k]
                   if t in [f['film'] for f in films]: continue
                   films.append(dict(film=t, dir=d, kind=k)); draw += [dict(film=t, dir=d, kind=k, part=i, of=n) for i in range(n)]
