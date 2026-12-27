@@ -36,6 +36,10 @@ jobs:
           if not films: sys.exit('No film found. Upload the zip files to the main page of this repository.')
           open(os.environ['GITHUB_OUTPUT'], 'a').write('draw=' + json.dumps({'include': draw}) + '\nfilms=' + json.dumps({'include': films}) + '\n'); print([f['film'] for f in films])
           PY
+      - name: A hidden shelf for the pieces
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "pieces-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --draft --title "pieces $GITHUB_RUN_ID" --notes "Temporary. Removed when the films are done." || gh release view "pieces-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
   draw:
     needs: find
     name: ${{ matrix.film }} ${{ matrix.part }}
@@ -62,12 +66,14 @@ jobs:
           python build.py
           for i in $(seq $(nproc)); do python render.py ${{ matrix.kind }} --part ${{ matrix.part }}/${{ matrix.of }} & p="$p $!"; done
           for x in $p; do wait $x; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: piece-${{ matrix.film }}-part${{ matrix.part }}
-          path: ${{ matrix.dir }}/out/${{ matrix.kind }}/*.mp4
-          if-no-files-found: error
-          retention-days: 3
+      - name: Put them on the shelf
+        shell: bash
+        working-directory: ${{ matrix.dir }}/out/${{ matrix.kind }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="$RUNNER_TEMP/piece-${{ matrix.film }}-part${{ matrix.part }}.tar"; tar cf "$f" *.mp4
+          for i in 1 2 3 4 5; do gh release upload "pieces-$GITHUB_RUN_ID" "$f" --repo "$GITHUB_REPOSITORY" --clobber && exit 0; sleep $((i * 10)); done; exit 1
   join:
     needs: [find, draw]
     if: ${{ !cancelled() && needs.find.result == 'success' }}
@@ -88,19 +94,18 @@ jobs:
           for z in *.zip; do [ -f "$z" ] && unzip -o -q "$z"; done
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg gcc libgomp1
           pip install -q -r "${{ matrix.dir }}/requirements.txt"
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: piece-${{ matrix.film }}-part*
-          path: ${{ matrix.dir }}/out/${{ matrix.kind }}
-          merge-multiple: true
+      - name: Take the pieces from the shelf
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "${{ matrix.dir }}/out/${{ matrix.kind }}"
+          gh release download "pieces-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "piece-${{ matrix.film }}-part*.tar" --dir "$RUNNER_TEMP/p"
+          for f in "$RUNNER_TEMP"/p/*.tar; do tar xf "$f" -C "${{ matrix.dir }}/out/${{ matrix.kind }}"; done
       - name: Sound, and put it together
         shell: bash
         working-directory: ${{ matrix.dir }}
         run: python join.py ${{ matrix.kind }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FILM-${{ matrix.film }}
-          path: ${{ matrix.dir }}/out/*.mp4
       - name: Release
         shell: bash
         working-directory: ${{ matrix.dir }}
@@ -109,3 +114,10 @@ jobs:
         run: |
           gh release create film --repo "$GITHUB_REPOSITORY" --title "Phim" --notes "Rendered from the code in this repository." 2>/dev/null || true
           gh release upload film out/*.mp4 --repo "$GITHUB_REPOSITORY" --clobber
+  tidy:
+    needs: join
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "pieces-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --yes
