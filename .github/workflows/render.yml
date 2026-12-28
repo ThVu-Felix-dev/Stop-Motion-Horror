@@ -22,7 +22,7 @@ jobs:
           python3 - <<'PY'
           import glob, json, os, sys
           only = set(open('RENDER.txt').read().split()) if os.path.exists('RENDER.txt') else set()   # which films to draw; empty means all
-          machines = {'DAD_LOOK_4K': 20, 'NOT_NOW_short': 6, 'LEFT_HERE': 8, 'LEFT_HERE_short': 6}; films = []; draw = []
+          machines = {'DAD_LOOK': 10, 'NOT_NOW_short': 6, 'LEFT_HERE': 8, 'LEFT_HERE_short': 6}; films = []; draw = []
           for p in sorted(glob.glob('**/render.py', recursive=True)):
               d = os.path.dirname(p) or '.'; g = {}
               if not os.path.exists(d + '/cuts.py') or not os.path.exists(d + '/requirements.txt'): sys.exit(f'{d}: files are missing. One of the zip files was not uploaded.')

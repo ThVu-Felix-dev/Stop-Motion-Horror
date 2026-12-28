@@ -1,6 +1,6 @@
 # DAD, LOOK
 
-Phim dọc 4K (2160x3840), dài đúng 40 giây, cuối phim nối liền về đầu để tự lặp
+Phim dọc 1080x1920, dài đúng 40 giây, cuối phim nối liền về đầu để tự lặp
 
 Con gái gọi bố nhìn mình, bố mải xem điện thoại. Đến lúc bố ngẩng lên thì con đã lớn và đi mất
 
