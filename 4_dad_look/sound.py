@@ -1,73 +1,100 @@
-"""DAD, LOOK, the score. A piano that ticks like the clock in the room, a cello that says what nobody says. Twelve bars, 72 to the minute, E flat.
-The last bar leans on B flat, so the film can begin again without anyone hearing the seam.   python sound.py dad out.wav"""
-from soundkit import *; import soundkit as K, wave
-BAR = 10 / 3; q = BAR / 4; at = lambda bar, beat=0.: (bar - 1) * BAR + beat * q
-CH = [(39, (63, 70, 67, 70, 75, 70, 67, 70)), (38, (62, 70, 65, 70, 74, 70, 65, 70)), (36, (63, 72, 67, 72, 75, 72, 67, 72)), (44, (63, 72, 68, 72, 75, 72, 68, 72))]
-#        1    2    3    4    5    6    7    8    9    10   11   12
-TICK = (.40, .56, .60, .42, .62, .68, .38, .56, .60, .34, .38, .40)
-DEEP = (.30, .80, .72, .34, .74, .80, .30, .64, .70, .22, .30, .34)
-TUNE = {0: ((67, 0, 1.5), (70, 1.5, .5), (75, 2, 2)), 1: ((74, 0, 1.5), (72, 1.5, .5), (70, 2, 2)), 2: ((72, 0, 1), (75, 1, 1), (79, 2, 1.5), (77, 3.5, .5)), 3: ((75, 0, 3), (74, 3, 1))}
-def sing(bar, v, tr=-12, leg=1.12, inst='cello', **k):
-    for m, b, d in TUNE[(bar - 1) % 4]: note(inst, m + tr, at(bar, b) + G.uniform(-.008, .012), d * q * leg, v * (.90 + .12 * (m > 73)), 'soul', .42, .30, a=.05, **k)
-def piano():
-    for b in range(1, 13):
-        root, arp = CH[(b - 1) % 4]; v, w = TICK[b - 1], DEEP[b - 1]
-        for i, m in enumerate(arp):
-            if b == 12 and i >= 4: m = (74, 70, 65, 70)[i - 4]
-            note('kawai', m, at(b, i / 2) + G.uniform(-.004, .006), q * .95, v * (1.16 if i % 4 == 0 else .96 if i % 2 == 0 else .80) * G.uniform(.95, 1.05), 'soul', .38, .16)
-        for i in (0, 2):
-            r = 46 if b == 12 and i == 2 else root; note('kawai', r, at(b, i), q * 2.1, w * (1 if i == 0 else .82), 'soul', .3, .12)
-            if w > .5: note('steinway', r - 12 if r - 12 >= 24 else r, at(b, i), q * 2.0, w * .62, 'soul', .3, .12)
-        if b in (5, 6): [note('kawai', m + 12, at(b, t0), d * q * 1.2, v * .62, 'soul', .5, .4) for m, t0, d in TUNE[(b - 1) % 4]]           # the tune in bells, so it stays in the ear
-        if b == 12: [note('kawai', m, at(b, t0) + .02, q * 2, .30, 'soul', .55, .5) for m, t0 in ((79, 0), (82, 1.5), (87, 2), (86, 3.5))]     # and one last time, very small
-        if b in (3, 6, 9): note('kawai', arp[4] + 12, at(b, 0), q * 3, v * .55, 'soul', .5, .4)
-def sub(t, d=2.2, f=36.7, v=1.):
-    u = T(d); e = np.clip(u * 200, 0, 1) * np.exp(-u * 1.5) * np.clip((d - u) * 6, 0, 1); p = 2 * np.pi * np.cumsum(f * (1 + .9 * np.exp(-u * 11))) / SR; x = np.sin(p) + .5 * np.sin(2 * p) + .36 * np.sin(3 * p + .4) + .18 * np.sin(5 * p); put('drum', np.tanh(x * 1.6) * e * v, t, 1, 0, .2, .5)
-def wind(t, d, v, lo, hi, sh=lambda x: np.sin(np.pi * x)): n = G.normal(0, 1, (int(d * SR), 2)); u = np.linspace(0, 1, len(n)); put('fx', np.stack([bp(n[:, i], lo, hi) for i in (0, 1)], 1) * (sh(u) * v)[:, None], t, 1, 0, .2, .2)
-def whale(t, v=.5, up=1., d=2.0):
-    """Something enormous, glad to be alive."""
-    u = T(d); k = u / d; f = 118 * up * (1 + .75 * np.sin(np.pi * k) ** 2 + .10 * np.sin(2 * np.pi * 3.1 * u) * k); p = 2 * np.pi * np.cumsum(f) / SR; x = sum(np.sin(h * p + h) / h ** 1.1 for h in (1, 2, 3, 4, 6)); put('fx', x * np.sin(np.pi * k) ** .7 * .16 * v, t, 1, .15, .5, 1.)
-def applause(t0, t1, v=.5):
-    d = t1 - t0; n = int(d * SR); o = np.zeros((n, 2)); u = np.linspace(0, 1, n)
-    for c in (0, 1): k = np.zeros(n); i = G.integers(0, n, int(d * 420)); k[i] = G.uniform(.3, 1, i.size) * np.sign(G.normal(0, 1, i.size)); b = np.exp(-T(.03) * 190) * G.normal(0, 1, len(T(.03))); o[:, c] = bp(fftconvolve(k, b)[:n], 600, 5200)
-    put('fx', o * (np.clip(u * 7, 0, 1) * np.clip((1 - u) * 2.6, 0, 1) * .085 * v)[:, None], t0, 1, 0, .3, .5)
-def puff(t, v): u = T(.24); put('fx', bp(G.normal(0, 1, u.size), 180, 2200) * np.exp(-u * 15) * np.clip(u * 90, 0, 1) * v * .30, t, 1, .3, .25, .25)
-def beep(t, f, d=.32, v=.12): u = T(d); put('fx', (np.sin(2 * np.pi * f * u) + .4 * np.sin(2 * np.pi * f * 1.26 * u)) * np.clip(u * 90, 0, 1) * np.clip((d - u) * 40, 0, 1) * v, t, 1, 0, .25)
-def click(t, v=.3): u = T(.05); put('fx', bp(G.normal(0, 1, u.size), 900, 6000) * np.exp(-u * 140) * v, t, 1, .1, .3)
-def score():
-    piano(); [tok(k * q, .050 if k % 2 else .066, -.35, 2300 if k % 2 else 1850) for k in range(48)]                       # the clock never stops, not once
-    for b in range(1, 13):                                                                                             # a heart under it, felt more than heard
-        v = (.10, .46, .40, .14, .42, .46, .12, .38, .42, .10, .12, .14)[b - 1]; hit('low', at(b), v, 0, .25, .12); hit('low', at(b, 2), v * .72, 0, .25, .12)
-        if v > .3: hit('mid', at(b, 1.5), v * .42, .2, .25); hit('mid', at(b, 3), v * .5, -.2, .25); hit('mid', at(b, 3.5), v * .36, .25, .25)
-    # 1. small feet, a sheet of paper
-    [tok(.30 + .115 * i, .10, .35, 900 + 90 * (i % 2)) for i in range(7)]; [wind(1.05 + .13 * i, .12, .035, 2200, 7000) for i in range(3)]; note('cello', 51, 0, BAR * 1.05, .26, 'soul', .4, .3, a=.5); note('cello', 58, 0, BAR * 1.05, .20, 'soul', .4, .3, a=.6)
-    # 2. the roof goes: the one deep blow
-    t = at(2); back('cello', 50, t, 1.1, .5, 'soul', .4); swing(t, .45, .55, 0); boom(t, 1.05); sub(t, 2.6, 36.7, 1.15); thunder(t + .05, .45); whale(t + .85, .85, 1., 2.2); [note('cello', m, t + .05, BAR * 1.05, v, 'soul', .42, .35, a=.35) for m, v in ((38, .55), (50, .5), (57, .42), (65, .42))]
-    # 3. she rides it
-    sing(3, .80); sing(3, .50, -24); wind(at(3), 2.7, .040, 250, 1600); whale(at(3) + 1.1, .55, 1.26, 1.7); swing(at(4) - .02, .85, .42, .1)
-    # 4. ten years old
-    sing(4, .54); [tok(at(4) + .30 + .13 * i, .09, -.3, 820 + 80 * (i % 2)) for i in range(7)]
-    # 5, 6. a thousand people stand up
-    hit('low', at(5), .75, 0, .4, .5); sub(at(5), 1.4, 38.9, .42); sing(5, .86, 0); sing(5, .58, -12); sing(6, .92, 0); sing(6, .62, -12); applause(at(5) + .5, at(7) - .1, .85); [note('cello', m, at(5 + i), BAR * 1.05, .34, 'soul', .42, .3, a=.25) for i, ms in enumerate(((39, 46), (38, 46))) for m in ms]
-    # 7. she almost says it
-    note('cello', 60, at(7, .1), q * 1.5, .34, 'soul', .45, .35, a=.12); note('cello', 63, at(7, 1.2), q * 1.1, .30, 'soul', .45, .4, a=.12, shape='dim'); note('cello', 48, at(7), BAR * 1.05, .24, 'soul', .4, .3, a=.5); click(at(8) - .34, .34)
-    # 8, 9. the train
-    sub(at(8), 1.5, 34.6, .55); hit('low', at(8), .7, 0, .4, .5); [note('pipe', m, at(8) + .06, 1.5, .20, 'fx', .5, .9, shape='arch') for m in (68, 72, 75)]; sing(8, .82); sing(8, .52, -24); sing(9, .84); sing(9, .46, -24); wind(at(8), 6.4, .030, 200, 1300); [puff(at(8) + k * q / 2, .55 * (1 - k / 17) ** 1.2 * (1.2 if k % 2 == 0 else .8)) for k in range(16)]
-    # 10. the screen goes dark. the piano does not stop: it only sounds as if the room got bigger
-    click(at(10) + .30, .30); note('cello', 50, at(10), BAR * 1.1, .24, 'soul', .5, .5, a=.6); note('cello', 57, at(10, 1), BAR * .8, .20, 'soul', .5, .5, a=.6)
-    # 11. it is ringing
-    beep(at(11) + .28, 622.3, .34, .070); beep(at(11) + .95, 622.3, .34, .060); sing(11, .62); sing(11, .30, -24); wind(at(11) + .1, .22, .03, 2000, 7000)
-    # 12. in a minute
-    for m, b, d in ((63, 0, 2.0), (62, 2, 1.9)): note('cello', m, at(12, b), d * q * 1.1, .56, 'soul', .45, .35, a=.14)
-    note('cello', 44, at(12), q * 2.1, .26, 'soul', .4, .3, a=.3); note('cello', 46, at(12, 2), q * 2.1, .26, 'soul', .4, .3, a=.2); [beep(at(12) + 2.58 + .30 * i, 466.2, .16, .045) for i in range(2)]
-def warm(y):
-    """Wood under the strings, air above them, and a little more width than the room really has."""
-    lo = np.stack([bp(y[:, i], 110, 320, 1) for i in (0, 1)], 1); hi = np.stack([hp(y[:, i], 6500, 1) for i in (0, 1)], 1); m = y.mean(1, keepdims=True); s = y - m; s = np.stack([hp(s[:, i], 220, 1) for i in (0, 1)], 1); return m + s * 1.28 + lo * .14 + hi * .22
-def make(path):
-    """Played twice, and only the second time is kept: its first second carries the echo of its last."""
-    K.setup([(0., 40.), (0., 40.)]); score(); room = lp(G.normal(0, 1, K.N), 420) * .0016; K.bus['fx'] += room[:, None]
+"""DAD, LOOK, for piano and one cello, and then for everybody. Sixteen bars, 72 to the minute.
+It starts as a clock in a quiet room. When the camera goes through her eye, a whole orchestra is on the other side.   python sound2.py out.wav"""
+import os; os.environ.setdefault('BANK', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build', 'instruments'))
+from score import *; import score as S0
+D_ = 16 * BAR; raw = lambda i, d, v: K.rawhit(i, d, v)
+# chord: bass, middle, top, and what the harp may use
+Eb, Bb, Cm, Ab, Fm = (39, (55, 58, 63), (63, 67, 70, 75, 79, 82)), (38, (53, 58, 62), (62, 65, 70, 74, 77, 82)), (36, (55, 60, 63), (60, 63, 67, 72, 75, 79)), (32, (56, 60, 63), (60, 63, 68, 72, 75, 80)), (41, (56, 60, 65), (60, 65, 68, 72, 77, 80))
+Bb2, F_, C_, Dm, Bbf, C2 = (34, (53, 58, 62), (62, 65, 70, 74, 77, 82)), (41, (57, 60, 65), (60, 65, 69, 72, 77, 81)), (40, (55, 60, 64), (60, 64, 67, 72, 76, 79)), (38, (57, 62, 65), (62, 65, 69, 74, 77, 81)), (34, (58, 62, 65), (62, 65, 70, 74, 77, 82)), (36, (55, 60, 67), (60, 64, 67, 72, 76, 84))
+BIG = [(7, 0, 2, Eb), (7, 2, 2, Bb), (8, 0, 2, Cm), (8, 2, 2, Ab), (9, 0, 2, Ab), (9, 2, 2, Eb), (10, 0, 2, Fm), (10, 2, 2, Bb2), (11, 0, 2, F_), (11, 2, 2, C_), (12, 0, 2, Dm), (12, 2, 1, Bbf), (12, 3, 1, C2)]
+HERO = [(7, 0, 1.5, 70), (7, 1.5, .5, 75), (7, 2, 1.5, 79), (7, 3.5, .5, 77), (8, 0, 1.5, 75), (8, 1.5, .5, 79), (8, 2, 1, 84), (8, 3, 1, 82), (9, 0, 2, 80), (9, 2, 1, 79), (9, 3, 1, 75), (10, 0, 1.5, 77), (10, 1.5, .5, 80), (10, 2, 2, 82),
+        (11, 0, 1.5, 72), (11, 1.5, .5, 77), (11, 2, 1.5, 81), (11, 3.5, .5, 79), (12, 0, 1, 77), (12, 1, 1, 81), (12, 2, 1, 86), (12, 3, 1, 84), (13, 0, 1.6, 89)]
+LV = {7: .74, 8: .80, 9: .78, 10: .86, 11: .88, 12: 1.}
+def quiet():
+    """Piano, cello, clock."""
+    seq = {1: 0, 2: 1, 3: 2, 4: 3, 5: 0, 6: 1, 13: 0, 14: 1, 15: 2, 16: 3}; T_ = {1: .40, 2: .34, 3: .36, 4: .36, 5: .42, 6: .50, 13: .30, 14: .34, 15: .38, 16: .40}; W_ = {1: .30, 2: .26, 3: .30, 4: .30, 5: .40, 6: .56, 13: .24, 14: .22, 15: .30, 16: .34}
+    for b, i in seq.items():
+        root, arp = CH[i]; v, w = T_[b], W_[b]
+        for k, m in enumerate(arp):
+            if b == 16 and k >= 4: m = (74, 70, 65, 70)[k - 4]
+            if b == 13 and k < 3: continue
+            note('kawai', m, at(b, k / 2) + G.uniform(-.004, .006), q * .95, v * (1.16 if k % 4 == 0 else .96 if k % 2 == 0 else .80) * G.uniform(.95, 1.05), 'soul', .38, .16)
+        for k in (0, 2):
+            if b == 13 and k == 0: continue
+            note('kawai', 46 if b == 16 and k == 2 else root, at(b, k), q * 2.1, w * (1 if k == 0 else .82), 'soul', .3, .12)
+    [tok(k * q, .050 if k % 2 else .066, -.35, 2300 if k % 2 else 1850) for k in range(64) if not 23 <= k < 49]
+    def c(b, m, bt, d, v, **k): note('cello', m, at(b, bt), d * q * 1.12, v, 'soul', .42, .32, a=k.pop('a', .12), **k)
+    for b, v in ((3, .44), (4, .50), (5, .56)):
+        for m, bt, d in TUNE[(b - 1) % 4]: c(b, m - 12, bt, d, v)
+    c(1, 51, 0, 4, .24, a=.5); c(1, 58, 0, 4, .18, a=.6); c(2, 50, 0, 4, .22, a=.5)
+    for m, bt, d in ((63, 0, 2.), (62, 2, 1.9)): c(16, m, bt, d, .56, a=.14)
+    c(16, 44, 0, 2.1, .26, a=.3); c(16, 46, 2, 2.1, .26, a=.2); c(14, 50, 0, 4.2, .24, a=.6); c(14, 57, 1, 3, .18, a=.6); [c(15, m - 12, bt, d, .56) for m, bt, d in TUNE[2]]
+    [note('kawai', m, at(16, t0) + .02, q * 2, .30, 'soul', .55, .5) for m, t0 in ((79, 0), (82, 1.5), (87, 2), (86, 3.5))]
+def gather():
+    """Bars 5 and 6: nobody is playing yet, but they have all picked up their instruments."""
+    for b, cs, v0, v1 in ((5, (51, 58, 63), .10, .22), (6, (50, 58, 62, 65), .24, .62)):
+        for m in cs: note('viola' if m < 62 else 'violins', m, at(b), BAR * 1.02, v1, 'soul', .4, .45, a=1.2, shape='cresc')
+    for k in range(16): note('cellosp', 38 if k % 4 else 26 + 12, at(6, k / 4), q * .4, .14 + .32 * (k / 16) ** 1.4, 'soul', .3, .2)
+    note('bass', 34, at(6), BAR, .46, 'soul', .3, .2, a=1., shape='cresc'); [note('horn', m, at(6, 2), q * 2, .40, 'soul', .45, .6, a=.6, shape='cresc') for m in (46, 53, 58)]
+def symphony():
+    for b, bt, d, (r, mid, hp) in BIG:
+        v = LV[b]; t = at(b, bt); L = d * q
+        note('bass', r if r < 40 else r - 12, t, L * 1.05, v * .80, 'soul', .3, .2, a=.05); note('cello', r + 12 if r < 38 else r, t, L * 1.05, v * .62, 'soul', .35, .3, a=.08); note('tuba', r if r >= 34 else r + 12, t, L * .98, v * .36, 'soul', .3, .4, a=.10); note('steinway', r - 12 if r > 33 else r, t, L, v * .60, 'soul', .3, .2)
+        for i, m in enumerate(mid): note('viola' if i < 2 else 'violins', m, t, L * 1.10, v * .50, 'soul', .42, .42, a=.14); note('horn', m if m <= 62 else m - 12, t, L * 1.04, v * (.50, .46, .50)[i], 'soul', .45, .6, a=.10)
+        for i, m in enumerate(mid): note('sopr', m + 12 + (12 if m < 58 else 0), t, L * 1.08, v * .26, 'soul', .5, .9, a=.35)
+        n = int(d * 4)                                                                                          # the engine of it: bows bouncing, every sixteenth, never stopping
+        for k in range(n): m = (mid[0] - 12, mid[1] - 12, mid[2] - 12, mid[1] - 12)[k % 4]; a_ = 1.2 if k % 4 == 0 else .92 if k % 2 == 0 else .72; note('cellosp', m if m > 35 else m + 12, t + k * q / 4 + G.uniform(-.003, .004), q * .32, v * .40 * a_, 'soul', .3, .22); note('violinssp', mid[(k + 1) % 3] + 12, t + k * q / 4 + G.uniform(-.003, .004), q * .28, v * .24 * a_, 'soul', .35, .3)
+        if b < 11:
+            ar = list(hp) + [m + 12 for m in hp[:2]]
+            for k in range(n): u = k % 16; note('harp', ar[u % 8 if (u // 8) % 2 == 0 else 7 - u % 8], t + k * q / 4, q * .9, v * .30, 'soul', .45, .35)
+    for b, bt, d, m in HERO:
+        v = LV.get(b, .9); t = at(b, bt); L = d * q * 1.10
+        note('violins', m if m <= 88 else m - 12, t, L, v * .74, 'soul', .42, .40, a=.05); note('solo', m, t, L, v * .40, 'soul', .4, .4, a=.06); note('violins', m - 12, t, L, v * .52, 'soul', .42, .40, a=.05); note('cello', m - 24, t, L, v * .56, 'soul', .4, .3, a=.05); note('mute', m - 12 if m > 74 else m, t, L, v * .34, 'soul', .4, .45, a=.05); note('horn', m - 24, t, L, v * .60, 'soul', .45, .55, a=.05)
+        if m >= 74: note('flute', m, t, L, v * .26, 'soul', .4, .45, a=.06)
+        if b in (7, 9, 11): note('glock', m + 12 if m + 12 < 92 else m, t, .8, v * .20, 'soul', .5, .5)
+    for b in range(7, 13):                                                                                          # drums walk under everything
+        v = LV[b]; [(hit('low', at(b, k), v * (.62 if k == 0 else .40), 0, .3, .3), note('timp', 0, at(b, k), 1.4, v * (.42 if k == 0 else .26), 'soul', .3, .4)) for k in (0, 2)]; [hit('mid', at(b, k), v * .22, .2, .3) for k in (1.5, 3, 3.5)]
+    for t, v in ((at(7), .95), (at(9), .72), (at(11), .80), (at(13), .85)):                                      # each world opens on the first beat of a bar
+        sub(t, 2.4, 36.7 if t < 30 else 43.65, 1.0 * v); boom(t, .80 * v); x = raw('cym', 2.6, .42 * v); put('fx', x, t, 1, 0, .4, .5); x = raw('cym', 1.9, .36 * v)[::-1]; put('fx', x * np.linspace(0, 1, len(x))[:, None] ** 1.6, t - len(x) / SR, 1, 0, .4, .5); x = raw('timproll', 1.9, .5 * v); n = min(len(x), int(1.9 * SR)); put('soul', x[:n] * np.linspace(.05, 1, n)[:, None] ** 1.6, t - n / SR, 1, 0, .35, .35)
+    for m in (65, 69, 72, 77): note('violins', m, at(13), q * 2.2, .60, 'soul', .45, .7, a=.03, shape='dim'); note('sopr', m if m > 66 else m + 12, at(13), q * 2.4, .28, 'soul', .5, 1., a=.1, shape='dim')
+    [note('horn', m, at(13), q * 2.2, .56, 'soul', .45, .8, a=.03, shape='dim') for m in (41, 53, 57, 60)]; note('bass', 29, at(13), q * 2, .7, 'soul', .3, .3, shape='dim')
+def mumble():
+    """He answers without opening his mouth very much."""
+    for a, b, f0, F, v in ((3.95, 4.62, 104, (260, 900), .9), (4.86, 5.01, 112, (380, 1700), .7), (5.04, 5.15, 108, (560, 1200), .55), (5.18, 5.42, 106, (360, 1800), .85), (5.44, 5.64, 92, (420, 1500), .5)):
+        d = b - a; u = T(d); f = f0 * (1 + .05 * np.sin(u * 9) - .10 * u / d); p = np.cumsum(f) / SR; s = 2 * (p % 1) - 1; x = sum(bp(s, F[i] * .82, F[i] * 1.2, 1) * (1., .42)[i] for i in (0, 1)) + lp(s, 240, 1) * .7; put('fx', x * np.clip(u * 22, 0, 1) * np.clip((d - u) * 16, 0, 1) * .22 * v, a, 1, .15, .14)
+def dolphin(t, v=.1, up=1., pan=0.):
+    d = .42; u = T(d); k = u / d; f = (5200 + 3600 * np.sin(np.pi * k * 1.4) * up) * (1 + .02 * np.sin(u * 160)); put('fx', np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * k) ** 1.2 * v * .30, t, 1, pan, .3, .5)
+    for i in range(9): u = T(.012); put('fx', hp(G.normal(0, 1, u.size), 3500, 1) * np.exp(-u * 500) * v * .8, t + d + .05 + i * (.055 - .004 * i), 1, pan, .3, .3)
+def surf():
+    n = int(8.6 * SR); u = np.arange(n) / SR; e = np.clip(u / 2.2, 0, 1) ** 1.5 * np.clip((8.5 - u) / 1.3, 0, 1); w = G.normal(0, 1, (n, 2)); s = np.stack([bp(w[:, i], 140, 1100) * (.6 + .4 * np.sin(2 * np.pi * u / 2.9 + i)) * .060 + bp(w[:, i], 2200, 8000) * (.5 + .5 * np.sin(2 * np.pi * u / 2.9 - 1 + i)) ** 2 * .026 for i in (0, 1)], 1); put('fx', s * e[:, None], 18.6, 1, 0, .2, .15)
+def cheer(t0, t1, v):
+    """A thousand throats, each on its own note."""
+    n = int((t1 - t0) * SR); o = np.zeros((n, 2)); g = np.random.default_rng(8)
+    for i in range(70):
+        d = g.uniform(.6, 1.5); m = int(d * SR); a = int(g.uniform(0, max(1, n - m))); u = np.arange(m) / SR; f = g.uniform(280, 720) * (1 + .22 * np.sin(np.pi * u / d) + .012 * np.sin(u * 34 + i)); p = np.cumsum(f) / SR; s = np.sin(2 * np.pi * p) + .5 * np.sin(4 * np.pi * p) + .3 * np.sin(6 * np.pi * p); s *= np.sin(np.pi * u / d) ** 1.3 * g.uniform(.3, 1); pa = g.random(); o[a:a + m, 0] += s[:n - a] * (1 - pa); o[a:a + m, 1] += s[:n - a] * pa
+    o = np.stack([bp(o[:, i], 300, 2600) for i in (0, 1)], 1) * .012 * v; u = np.linspace(0, 1, n); put('fx', o * (np.clip(u * 4, 0, 1) * np.clip((1 - u) * 5, 0, 1))[:, None], t0, 1, 0, .4, .5)
+def engine():
+    """Four beats to the bar, like everything else: the train keeps time with the timpani."""
+    for k in range(32):
+        t = at(11) + k * q / 4; v = np.interp(t, (33.3, 34.4, 36.4, 38.2, 40.), (.18, .5, 1., .5, .12)) * (1.25 if k % 4 == 0 else .62 if k % 2 == 0 else .42); pan = np.interp(t, (33.6, 36., 38.), (.7, 0, -.7)); u = T(.17); put('fx', bp(G.normal(0, 1, u.size), 240, 3000) * np.exp(-u * 24) * np.clip(u * 160, 0, 1) * .34 * v, t, 1, pan, .25, .2)
+        if k % 4 in (0, 1): u = T(.09); put('fx', (np.sin(2 * np.pi * 92 * u) + .5 * bp(G.normal(0, 1, u.size), 900, 3800)) * np.exp(-u * 60) * .20 * v, t + .06, 1, pan, .2, .1)
+    n = int(6.2 * SR); u = np.arange(n) / SR; r = lp(G.normal(0, 1, n), 170) * .22 * np.exp(-((u - 2.8) / 1.5) ** 2); put('fx', np.stack([r, r], 1), 33.4, 1, 0, .1, .1); [note('pipe', m, t, d, v, 'fx', .5, .9, shape='arch') for t, d, v in ((33.72, .55, .26), (34.40, 1.35, .30)) for m in (65, 69, 72)]
+def things():
+    [tok(.30 + .115 * i, .10, .35, 900 + 90 * (i % 2)) for i in range(7)]; [wind(1.05 + .13 * i, .12, .035, 2200, 7000) for i in range(3)]; [click(t, .05) for t in (3.6, 4.7, 5.9, 6.5)]
+    [wind(7.95 + .12 * i, .14, .030, 1800, 6500) for i in range(2)]; [tok(10.25 + .40 * i, .11 + .012 * i, -.1, 780 + 70 * (i % 2)) for i in range(7)]; wind(9.7, .8, .03, 150, 700)
+    [note('glock', m, t, 1.4, v, 'soul', .6, .7) for m, t, v in ((87, 18.62, .12), (91, 18.95, .10), (94, 19.25, .08))]; [note('harp', m, 18.55 + i * .11, 1.4, .10 + .010 * i, 'soul', .5, .5) for i, m in enumerate((62, 65, 70, 74, 77, 82, 86, 89, 94)[:9])]
+    back('cello', 50, at(7), 1.6, .4, 'soul', .4); wind(18.9, 1.1, .05, 200, 1800, lambda x: x ** 2.2); S0.whale(18.75, .22, .9, 1.7); S0.whale(20.75, 1.0, .72, 2.9); S0.whale(23.75, .80, .92, 2.3); S0.whale(25.2, .35, 1.2, 1.6)
+    [dolphin(t, v, u, p) for t, v, u, p in ((21.55, .10, 1, -.5), (22.70, .08, .7, .5), (24.55, .10, 1.1, .3), (25.45, .07, .8, -.4))]; surf(); applause(26.75, 33.5, 1.1); applause(28.2, 33.4, .8); cheer(26.9, 33.3, 1.); cheer(29.8, 33.2, 1.); engine()
+    wind(37., 3.0, .055, 250, 2600, lambda x: x ** 1.8); applause(38.3, 40.1, .5); S0.whale(38.2, .5, 1.1, 1.7)
+    # out: everything goes back into one drop of water
+    x = G.normal(0, 1, (int(.9 * SR), 2)); u = np.linspace(0, 1, len(x)); put('fx', np.stack([bp(x[:, i], 200, 1500) for i in (0, 1)], 1) * ((1 - u) ** 2 * .05)[:, None], 40.4, 1, 0, .4, .7); [note('glock', m, t, 1.6, v, 'soul', .6, .8) for m, t, v in ((94, 41.46, .10), (87, 41.72, .12))]
+    for t, v in ((42.00, .24),): u = T(.16); f = 620 + 1500 * (u / .16) ** 1.7; put('fx', np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-u * 20) * v, t, 1, 0, .4, .6)
+    wind(42.1, 1.2, .022, 400, 2400); [click(t, .06) for t in (42.5, 42.75, 43.1, 43.3)]
+    o = 13.3333; click(at(14) + .30, .30); beep(at(15) + .28, 622.3, .34, .070); beep(at(15) + .95, 622.3, .34, .060); wind(at(15) + .1, .22, .03, 2000, 7000); [beep(at(16) + 2.58 + .30 * i, 466.2, .16, .045) for i in range(2)]
+def make2(path):
+    K.setup([(0., D_), (0., D_)]); quiet(); gather(); symphony(); mumble(); things(); room = lp(G.normal(0, 1, K.N), 420) * .0016; K.bus['fx'] += room[:, None]
     for k in ('soul', 'fx'): K.bus[k][:] = warm(K.bus[k])
-    y = mixdown(path, (), .86, tail=.004, drive=1.35)[-(40 * SR + int(.05 * SR)):][:40 * SR]; w = wave.open(path, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes()); w.close(); return y
+    n = int(round(D_ * SR)); y = mixdown(path, (), .88, tail=.004, drive=1.25)[-(n + int(.05 * SR)):][:n]; w = wave.open(path, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes()); w.close(); return y
 if __name__ == '__main__':
-    y = make(sys.argv[2] if len(sys.argv) > 2 else 'dad.wav'); report(y, [(f'bar {b}', at(b), at(b + 1)) for b in range(1, 13)]); print('seam', np.abs(y[0] - y[-1]).max().round(4))
-    if os.environ.get('USED'): open(os.environ['USED'], 'w').write('\n'.join(sorted(O.USED)))
+    if os.environ.get('USED'): import atexit; atexit.register(lambda: open(os.environ['USED'], 'w').write('\n'.join(sorted(S0.O.USED))))
+    y = make2(sys.argv[1]); report(y, [(f'bar {b}', at(b), at(b + 1)) for b in range(1, 17)]); print('seam', np.abs(y[0] - y[-1]).max().round(4))

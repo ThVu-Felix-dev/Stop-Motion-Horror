@@ -1,5 +1,8 @@
-out/
-build/
 *.so
-__pycache__/
 *.wav
+4_dad_look/build/
+4_dad_look/build_*.npy
+4_dad_look/img/
+__pycache__/
+build/
+out/
