@@ -47,17 +47,23 @@ def girl_room(f,t,c):
     if a>0 and turn<1: f=draw(f,'G2' if L else 'g6_2',x,y+3*s*d,s*(1.+.0),warp=w,al=a); f=eyes_on(f,x,y+3*s*d,s,t,w,.86-.10*d,0.,al=a) if L else f
     if turn>0: f=draw(f,'G3' if L else 'g6_3',x-60*s*E(t,9.5,10.4),y,s,warp=w,al=turn)
     return f
+def one_eye(q0,cx,cy,e,i,fl_,t,op,tear,wc,gaze,glow,al,N=1):
+    if N>1:
+        h,w=q0.shape[:2]; b=cv2.resize(q0,(w*N,h*N),interpolation=cv2.INTER_CUBIC); o=one_eye(b.copy(),cx*N,cy*N,e*N,i,fl_,t,op,tear,None,gaze,glow,1.); return q0+cv2.resize(o-b,(w,h),interpolation=cv2.INTER_AREA)*al
+    h,w=q0.shape[:2]; yy,xx=np.mgrid[0:h,0:w].astype(f32); f=q0
+    # inner corner towards the nose, the brow side a little lower: that is what sad looks like
+    rot=-.10*fl_; uu=(xx-cx)/e; vv=(yy-cy)/e; c_,s_=cos(rot),sin(rot); a_=uu*c_+vv*s_; b_=-uu*s_+vv*c_; c,ins=EY.look(a_,b_,1/e,op=op,tear=tear,t=t,gaze=gaze,flip=fl_,world=wc,glow=glow,seed=i,pupil=.40+.05*tear)
+    sh=np.exp(-((a_/1.25)**2+((b_+.06)/.78)**2)**1.5)*.16+np.exp(-((a_/1.0)**2+((b_-.46)/.15)**2))*.10; q=f; base=q.copy(); q=q*(1-sh)[...,None]
+    if e>70: n=EY.GR[(np.abs(vv*210).astype(int)+37)%1024,(np.abs(uu*210).astype(int)+91)%1024]; hh=np.abs(np.sin((a_*.75+b_)*58+n*.5)); q*=(1-(1-sm(hh,.05,.34))*.24*np.exp(-((a_/1.35)**2+((b_+.10)/.80)**2)**3)*sm(np.abs(b_+.05)+np.abs(a_)*.3,.45,.62))[...,None]
+    L_=255*np.ones(3,f32)*f32((.93,.955,.985)); q=q*(1-ins[...,None])+c*L_*ins[...,None]; k=np.clip(q,0,255).astype(np.uint8); g=np.maximum(q-255,0); k=EY.lashes(k,cx,cy,e,op=op,flip=fl_,t=t,wet=tear,seed=i,rot=rot); return base*(1-al)+(fl(k)+g)*al
 def eyes_on(f,x,y,s,t,w,op,tear,world=None,al=1.,gaze=(0,0),glow=0.,only=None):
     """Put the living eyes where the drawn ones were. s: screen pixels per base pixel."""
     p=SP['G2']; z=p['k']*s
     for i,(ex,ey) in enumerate(EYES):
         u=(ex-p['ax'])/p['h0']; v=1-ey/p['h0']; du,dv=w(np.float32([[u]]),np.float32([[v]])) if w else (0,0); cx=x+(u+float(np.ravel(du)[0] if w else 0))*p['h0']*z; cy=y-(v+float(np.ravel(dv)[0] if w else 0))*p['h0']*z; e=EW*z; fl_=-1 if i==0 else 1; r=int(e*1.75)+4; x0,x1,y0,y1=max(0,int(cx)-r),min(W,int(cx)+r),max(0,int(cy)-r),min(H,int(cy)+r)
         if x1<=x0 or y1<=y0: continue
-        # inner corner towards the nose, the brow side a little lower: that is what sad looks like
-        rot=-.10*fl_; uu=(gx[y0:y1,x0:x1]-cx)/e; vv=(gy[y0:y1,x0:x1]-cy)/e; c_,s_=cos(rot),sin(rot); a_=uu*c_+vv*s_; b_=-uu*s_+vv*c_; wc=None if world is None else (world[0][y0:y1,x0:x1],world[1]); c,ins=EY.look(a_,b_,1/e,op=op,tear=tear,t=t,gaze=gaze,flip=fl_,world=wc,glow=glow,seed=i,pupil=.40+.05*tear)
-        sh=np.exp(-((a_/1.25)**2+((b_+.06)/.78)**2)**1.5)*.16+np.exp(-((a_/1.0)**2+((b_-.46)/.15)**2))*.10; q=f[y0:y1,x0:x1]; base=q.copy(); q=q*(1-sh)[...,None]
-        if e>70: n=EY.GR[(np.abs(vv*210).astype(int)+37)%1024,(np.abs(uu*210).astype(int)+91)%1024]; hh=np.abs(np.sin((a_*.75+b_)*58+n*.5)); q*=(1-(1-sm(hh,.05,.34))*.24*np.exp(-((a_/1.35)**2+((b_+.10)/.80)**2)**3)*sm(np.abs(b_+.05)+np.abs(a_)*.3,.45,.62))[...,None]
-        L_=255*np.ones(3,f32)*f32((.93,.955,.985)); q=q*(1-ins[...,None])+c*L_*ins[...,None]; k=np.clip(q,0,255).astype(np.uint8); g=np.maximum(q-255,0); k=EY.lashes(k,cx-x0,cy-y0,e,op=op,flip=fl_,t=t,wet=tear,seed=i,rot=rot); f[y0:y1,x0:x1]=base*(1-al)+(fl(k)+g)*al
+        N=4 if e<34 else 3 if e<60 else 1                                  # while she is far away the lashes are finer than a pixel
+        f[y0:y1,x0:x1]=one_eye(f[y0:y1,x0:x1],cx-x0,cy-y0,e,i,fl_,t,op,tear,None if world is None else (world[0][y0:y1,x0:x1],world[1]),gaze,glow,al,N)
     return f
 # ---------- 4..6. the doorway, and into her eye
 DOOR=cv2.imread('img/door.png',-1); DG=(1262-760)/F
@@ -65,43 +71,59 @@ def plane(Z,c): return CX+((bx-CX)*(Z-c[2])+F*c[0])/1.*1.,760+((by-760)*(Z-c[2])
 def dscr(x,y,Z,c): k=1/(Z-c[2]); return (CX+((x-CX)*Z*0+(x-CX)-F*c[0])*k)*S,(760+((y-760)-F*c[1])*k)*S,k*S          # x,y measured on the door plane Z=1
 def doorview(t,c,old,gone=0.,girlz=None):
     """c is in door units: the door stands at distance 1, the room picture at 2.3."""
-    m=.62*1.; rm=ROOMPIC(t,old); X=CX+((bx-CX)*(2.3-c[2])+F*c[0]*1.)/2.3; Y=760+((by-760)*(2.3-c[2])+F*c[1])/2.3; f=cv2.remap(rm,((X-159+0)/m*S).astype(f32),((Y-342)/m*S).astype(f32),cv2.INTER_AREA if 0 else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
+    m=.62*1.; rm=ROOMPIC(t,old); X=CX+((bx-CX)*(2.3-c[2])+F*c[0]*1.)/2.3; Y=760+((by-760)*(2.3-c[2])+F*c[1])/2.3; u,v=(X-159)/m,(Y-342)/m; vv=np.where(v<1,2-v,np.where(v>1510,3020-v,v)); f=cv2.remap(rm,(np.clip(u,1,848)*S).astype(f32),(vv*S).astype(f32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    if u.min()<2 or u.max()>848:                                       # the room goes on: the rest of the clock, the rest of the shelves
+        sd=np.maximum(sm(-u,-3,1),sm(u,846,850)); e=fl(cv2.remap(SIDES,(u+170).astype(f32),vv.astype(f32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)); f=over(f,e*f32((.30,.36,.40)),sd)
+    f=f*(1-.5*sm(v,1500,1700))[...,None]
     return f
 _rp={}
+def sides():
+    w=cv2.imread('img/rail.png'); o=np.zeros((1512,1190,3),np.uint8); o[:,170:1020]=cv2.imread('img/room.png')
+    y,x=np.mgrid[0:1512,0:1190].astype(f32); x-=170; r=cv2.remap(w,(2356+(x-850)/.637).astype(f32),(344+(y-510)/.637).astype(f32),cv2.INTER_AREA,borderMode=cv2.BORDER_REPLICATE); l=cv2.remap(w,(276+x/.643).astype(f32),(323+(y-498)/.643).astype(f32),cv2.INTER_AREA,borderMode=cv2.BORDER_REPLICATE); o[:,1020:]=r[:,1020:]; o[:,:170]=l[:,:170]; return o
+SIDES=sides()
 def ROOMPIC(t,old):
     k=(round(t*24),old)
     if _rp.get('k')!=k: _rp['k']=k; _rp['v']=room(t,(0.,0.,0.0),old=old,girl=None,glowk=1.5,lampk=.75)*.92
     return _rp['v']
 def doorlayer(f,c):
     X=CX+((bx-CX)*(1-c[2])+F*c[0]); Y=760+((by-760)*(1-c[2])+F*c[1]); d=cv2.remap(DOOR,(X*2).astype(f32),(Y*2).astype(f32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); a=fl(d[...,3:])/255; return f*(1-a)+fl(d[...,:3])*a*.92
-KM=[(10.0,0.),(12.9,.05),(14.6,1.02),(16.2,2.28),(17.4,2.62),(18.5,3.55),(19.55,3.86),(20.0,4.45),(20.62,7.4)]     # natural logarithm of how much closer we are
+KM=[(10.0,.0),(12.6,.06),(14.6,1.24),(16.2,2.54),(17.4,2.88),(18.5,3.81),(19.55,4.12),(20.0,4.71),(20.62,7.66)]     # natural logarithm of how much closer we are
+def stepwarp(t,ph,k):
+    """She walks towards us: one foot leaves the floor, the knee gives, the body goes over the other foot."""
+    g=girlwarp(t,.6); a,b=max(0.,sin(ph))**.8*k,max(0.,-sin(ph))**.8*k; dip=.006*(1-abs(sin(ph)))*k
+    def h(u,v):
+        du,dv=g(u,v); leg=1-sm(v,.0,.30); up=1-sm(v,.16,.34); L=1-sm(u,-.012,.012); lift=(a*L+b*(1-L))*up*.040; body=sm(v,.10,.34)
+        return du+(.010*sin(ph)*k)*body-.006*(a*L-b*(1-L))*leg,dv+lift-dip*body
+    return h
 def doorshot(t):
-    g=E(t,10.1,12.7); Zg=1.75-.87*g; m=math.exp(spline(t,KM)); Z0=.88
-    gx_=352+18*g; s0=640*.88/(1133*SP['g6_2']['k'])
+    g=min(1.,max(0.,(t-9.9)/2.75)); g=g+.08*sin(g*TAU*2)/TAU; g=g if t<12.65 else 1.; Zg=1.17-.29*g; m=math.exp(spline(t,KM)); Z0=.88
+    gx_=333+37*g; s0=492*.88/(1133*SP['g6_2']['k'])
     def place(oz,ox,oy): k=1/(Zg-oz); return (CX+((gx_-CX)*1.-F*ox)*k*1.)*S,(760+F*(DG-oy)*k)*S,s0*k*S
     # where the camera has to be so that the eyes come to the middle of the picture
     oz=Z0*(1-1/m); p=SP['g6_2']; hx=lambda i:((EYES[i][0]-p['ax'])*p['k']*s0,(EYES[i][1]-p['h0'])*p['k']*s0); a,b=hx(0),hx(1); q=E(t,17.5,18.6); ex=(a[0]+b[0])/2*(1-q)+a[0]*q; ey=a[1]; aim=E(t,12.6,15.4); fy=960/S/1.*(1-.0); ta=.47+.02*q
     # full aim: eye at the centre; no aim: camera straight ahead
     k=1/(Z0-oz); oxA=((gx_-CX)+ex)/F; oyA=(F*DG+ey-(1512*ta-760)/k)/F; ox=oxA*aim+.0*(1-aim); oy=oyA*aim; c=(ox,oy,oz)
     f=doorview(t,c,0); bl=E(m,1.4,5.)
-    walk=(1-E(t,12.2,12.75))*E(t,10.0,10.2)
-    x,y,s=place(oz,ox,oy); bob=abs(sin(t*2*pi*1.25))*9*s*walk; w=girlwarp(t,.6) if m<60 else None; rt=.02*sin(t*2*pi*1.25)*walk; L='G2' if s*SP['G2']['k']>.5 else 'g6_2'
-    TN=np.array((.90,.885,.87))*(1-.10*bl)*((.64+.36*E(t,11.95,13.3)) if Zg<=1. else 1.05)
+    walk=1-E(t,12.35,12.7); ph=(t-9.9)*TAU*.95
+    x,y,s=place(oz,ox,oy); bob=0.; rt=.014*sin(ph)*walk; w=stepwarp(t,ph,walk) if m<60 else None; L='G2'; dv_=E(m,1.25,2.1)
+    TN=np.array((.90,.885,.87))*(1-.10*bl)*((.68+.32*E(t,11.5,13.3)) if Zg<=1. else 1.05)
     def person(f):
-        f=shadow(f,x,y-5*s,80*s,14*s,.7) if m<4 else f; f=draw(f,'G2S' if L=='G2' and s*SP['G2']['k']>9 else L,x,y-bob,s,warp=w,rot=rt,tint=TN); return eyes_on(f,x,y-bob,s,t,w,.80,0.) if L=='G2' and Zg>1. else f
+        f=shadow(shadow(f,x,y-7*s,66*s,13*s,.62),x,y-3*s,40*s,6*s,.45) if m<4 else f; return draw(f,'G2S' if s*SP['G2']['k']>9 else 'G2',x,y-bob,s,warp=w,rot=rt,tint=TN)
     def soft(f): s_=cv2.resize(f,(W//4,H//4),interpolation=cv2.INTER_AREA); return cv2.resize(cv2.GaussianBlur(s_,(0,0),max(.3,9*bl*Q)),(W,H))
-    if Zg>1.: f=person(f); f=doorlayer(f,c)
+    old=lambda f:draw(f,'g6_2',x,y-bob,s,warp=w,rot=rt,tint=TN)
+    if Zg>1.: f=person(f); f=old(f); f=doorlayer(f,c)
     else:
         f=doorlayer(f,c); f=soft(f) if bl>.02 else f; hd=[(x/S,(y-420*s)/S)]
     amb=np.array((.62,.60,.60))*(1-.25*bl); f=light(f,amb,[(425,1300,300,260,(.10,.22,.34)),(470,800,300,380,(.16,.12,.06))])
     if Zg<=1.: 
-        k_=np.array((.90,.93,.97)); f=person(f)
+        f0=f.copy() if dv_<1 else None; f=person(f)
         tr=E(t,14.8,17.9); wk=E(t,18.35,19.3); wv=None
         if t>18.3:
             r0=EW*SP['G2']['k']*s*EY.R*.96; wx,wy=x+(EYES[0][0]-p['ax'])*p['k']*s,y-(p['h0']-EYES[0][1])*p['k']*s; wv=(insidelens(t,wx,wy,r0)/255,wk)
         op=.80+.14*E(t,16.4,18.2)-.86*bump(t,16.05,.17)-.20*bump(t,17.55,.10); f=eyes_on(f,x,y-bob,s,t,w,op,tr,world=wv,glow=.0)
+        if dv_<1: g_=person(f0.copy()); g_=old(g_); f=over(g_,f,f32([dv_]))
         if m<40: f=light(f,(1.,1.,1.),[]) if 0 else f*np.where(np.ones((1,1,1))>0,1.,1.)
-        side=(1-.40*sm((x-gx)/np.maximum(230*s,1),-.15,.75))*(1-.22*bl*sm(np.hypot((gx-W*.5)/W,(gy-H*.46)/W),.42,.95)); f=f*(side*(1-.10*bl))[...,None]*f32((1.,.985,.96))
+        side=(1-.40*sm((x-gx)/np.maximum(230*s,1),-.15,.75))*(1-.22*bl*sm(np.hypot((gx-W*.5)/W,(gy-H*.46)/W),.42,.95)); rp=E(t,11.5,13.4); f=f*(1+(side*(1-.10*bl)-1)*rp)[...,None]*f32(1+(np.array((1.,.985,.96))-1)*rp)
     return f,(x,y,s,wx if t>18.3 else None,wy if t>18.3 else None)
 def insidelens(t,cx,cy,r):
     """The world, curled up inside the iris. When the iris is as large as the screen it is simply the world."""

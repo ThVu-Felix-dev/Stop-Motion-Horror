@@ -58,7 +58,12 @@ def draw(f,n,x,y,s,rot=0.,sx=1.,sy=1.,warp=None,al=1.,flip=1,cut=None,tint=None,
     if x1<=x0 or y1<=y0 or al<=.003: return f
     X,Y=gx[y0:y1,x0:x1]-x,y-gy[y0:y1,x0:x1]; c,q=cos(rot),sin(rot); u=(X*c-Y*q)/(h*sx)*flip; v=(X*q+Y*c)/(h*sy)
     if warp: du,dv=warp(u,v); u=u-du; v=v-dv
-    r=p['r']; mx=(p['ax']+u*p['h0'])*r; my=(1-v)*p['h0']*r; o=cv2.remap(p['i'],mx.astype(f32),my.astype(f32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
+    r=p['r']; im=p['i']; q_=r/max(p['k']*s,1e-6)
+    if q_>1.7:                                            # small on the screen: use a smaller copy, or the pen lines turn to sand
+        n=min(4,int(round(math.log2(q_/1.05)))); mp=p.setdefault('mip',{})
+        if n not in mp: mp[n]=cv2.resize(im,None,fx=.5**n,fy=.5**n,interpolation=cv2.INTER_AREA)
+        im=mp[n]; r=r*im.shape[0]/p['i'].shape[0]
+    mx=(p['ax']+u*p['h0'])*r; my=(1-v)*p['h0']*r; o=cv2.remap(im,(mx-.5*(1-r/p['r'])).astype(f32),my.astype(f32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
     if cut is not None: o=o*cut(u,v,o)[...,None]
     if soft: o=cv2.blur(o,(soft,1))
     if tint is not None: o[...,:3]*=f32(tint)
