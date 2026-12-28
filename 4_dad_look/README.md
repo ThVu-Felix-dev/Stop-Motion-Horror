@@ -1,6 +1,6 @@
 # DAD, LOOK
 
-A 53 second vertical short, 1080x1920, 24 frames a second. A girl shows her father a drawing. He says "in a minute".
+An 87 second vertical short, 1080x1920, 24 frames a second. A girl shows her father a drawing. He says "in a minute". Years later he writes to her.
 The room stays in ink. Everything in colour happens inside her eye.
 
     pip install -r requirements.txt        (also needs ffmpeg and gcc)
@@ -11,7 +11,8 @@ About 3 GB of memory for each process that draws.
 
 | File | What it does |
 |---|---|
-| `dad.py` | the film, second by second |
+| `dad.py` | the first 42 seconds |
+| `ending.py` | the father alone, the messages, the last look |
 | `eye.py` | the eye, the lashes and the tear |
 | `scenery.py` | the sea sky, the theatre and the galaxy |
 | `waves.c` | moving water and clouds |

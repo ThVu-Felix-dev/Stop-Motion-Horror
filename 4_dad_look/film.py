@@ -186,7 +186,7 @@ _m=np.zeros(PAPER.shape[:2],np.uint8); _m[120:330,:52]=255; _m[90:330,-62:]=255;
 def paperquad(f,P,al=1.,sh=.5,k=1.):
     P=f32(P); h,w=PAPER.shape[:2]; M=cv2.getPerspectiveTransform(f32([(0,0),(w,0),(w,h),(0,h)]),P); x0,y0=np.maximum(P.min(0)-30,0).astype(int); x1,y1=np.minimum(P.max(0)+30,(W,H)).astype(int)
     if x1<=x0 or y1<=y0: return f
-    T=np.array([[1,0,-x0],[0,1,-y0],[0,0,1.]]); q=(x1-x0,y1-y0); p=cv2.warpPerspective(fl(PAPER),T@M,q,flags=cv2.INTER_AREA); m=cv2.warpPerspective(np.ones((h,w),f32),T@M,q,flags=cv2.INTER_LINEAR)*al; d=cv2.GaussianBlur(m,(0,0),7*Q); d=np.roll(d,int(8*Q),0)
+    T=np.array([[1,0,-x0],[0,1,-y0],[0,0,1.]]); q=(x1-x0,y1-y0); p=cv2.warpPerspective(fl(PAPER),T@M,q,flags=cv2.INTER_AREA); m=cv2.warpPerspective(np.ones((h,w),f32),T@M,q,flags=cv2.INTER_LINEAR)*al; d=cv2.GaussianBlur(m,(0,0),7*Q); d=np.roll(d,int(8*Q),0); d[:int(8*Q)]=0
     r=f[y0:y1,x0:x1]; r=r*(1-sh*d[...,None]); f[y0:y1,x0:x1]=r*(1-m[...,None])+p*al*k; return f
 def onrug(f,c,al):
     if al<=0: return f

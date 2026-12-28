@@ -9,4 +9,4 @@ if __name__ == '__main__':
         if os.path.exists(o): continue
         try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
         except FileExistsError: continue
-        subprocess.run([sys.executable, 'dad.py', '--render', str(a), str(min(a + cuts.PIECE, cuts.FRAMES)), o], check=True, env={**os.environ, 'OMP_NUM_THREADS': '1', 'Q': '.5' if half else '1'}); os.remove(lock); print(o, flush=True)
+        subprocess.run([sys.executable, 'ending.py', '--render', str(a), str(min(a + cuts.PIECE, cuts.FRAMES)), o], check=True, env={**os.environ, 'OMP_NUM_THREADS': '1', 'Q': '.5' if half else '1'}); os.remove(lock); print(o, flush=True)
