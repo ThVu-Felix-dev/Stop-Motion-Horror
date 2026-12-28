@@ -1,0 +1,30 @@
+name: THE LAST TREE
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 20 28 12 *"      # 3:00 in the morning of 29 December in Vietnam
+permissions:
+  contents: write
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg gcc libgomp1 libcairo2
+          pip install -q -r 5_the_last_tree/requirements.txt
+      - name: Picture and music
+        working-directory: 5_the_last_tree
+        run: python make.py
+      - name: Release
+        working-directory: 5_the_last_tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create last-tree --repo "$GITHUB_REPOSITORY" --title "THE LAST TREE" --notes "Twenty seconds, rendered from the code in this repository." 2>/dev/null || true
+          gh release upload last-tree out/THE_LAST_TREE_20s.mp4 --repo "$GITHUB_REPOSITORY" --clobber
