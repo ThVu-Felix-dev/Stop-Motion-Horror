@@ -17,15 +17,15 @@ static float ridge(float x,float y,float z,int o,float fine){float s=0,a=.5f,l=1
 static float base(float y,float th){float f=expf(-MAX(y,0)/13.f),r=8.5f+8.f*expf(-y/90.f)-y*.012f;r*=1-.82f*ss(215,335,y);float lob=.5f+.5f*cosf(th*7+1.2f*sinf(th*2+1)+y*.012f);return r+f*(5+15*lob*lob)+1.3f*lob*(1-f)+.8f*sinf(th*3+y*.02f);}
 static float bark(float x,float y,float z,int o,float fine){float t2=atan2f(z,x)+y*.006f,cx=cosf(t2)*7,cz=sinf(t2)*7,w=fbm(cx*.6f,y*.05f,cz*.6f,3)*2.2f;return ridge(cx+w,y*.055f+w*.4f,cz,o,fine);}
 static float RR(float x,float y,float z,int o,float fine){return base(y,atan2f(z,x))+2.1f*(1-.85f*ss(215,320,y))*(bark(x,y,z,o,fine)-.5f);}
-static int march(const float*c,const float*d,float t,float tm,float *th,int o,float loose){for(int k=0;k<260;k++){float x=c[0]+d[0]*t,y=c[1]+d[1]*t,z=c[2]+d[2]*t;if(t>tm||(y>345&&d[1]>0)||(y<-2&&d[1]<0))return 0;float r=sqrtf(x*x+z*z),b=y<45?37:19.5f,s;if(r<b){float fine=t/c[12]*2;s=r-RR(x,y,z,o,fine);if(s<.02f+t*.0004f+loose){*th=t;return 1;}t+=MAX(s*.45f,.03f+t*.0004f);}else{s=r-b;t+=MAX(s,.25f);}}*th=t;return 1;}
+static int march(const float*c,const float*d,float t,float tm,float *th,int o,float loose){for(int k=0;k<300;k++){float x=c[0]+d[0]*t,y=c[1]+d[1]*t,z=c[2]+d[2]*t;if(t>tm||(y>345&&d[1]>0)||(y<-2&&d[1]<0))return 0;float r=sqrtf(x*x+z*z),b=y<45?37:19.5f,s;if(r<b){float fine=t/c[12]*2;s=r-RR(x,y,z,o,fine);if(s<.02f+t*.0004f+loose){*th=t;return 1;}t+=MAX(s*.45f,.03f+t*.0004f);}else{s=r-b;t+=MAX(s,.25f);}}*th=t;return 1;}
 static void ray(const float*c,float u,float v,float*d){float n=1/sqrtf(1+u*u+v*v);for(int k=0;k<3;k++)d[k]=(c[3+k]*u+c[6+k]*v+c[9+k])*n;}
 /* q: time, crown light, fire, saw, vein pulse, girl xyz, girl light */
 void solid(int W,int H,const float*c,const float*q,float*img,float*Z){int w=W/6+2,h=H/6+2;float*lo=malloc(sizeof(float)*w*h);float F=c[12];
  #pragma omp parallel for schedule(dynamic,2)
- for(int j=0;j<h;j++)for(int i=0;i<w;i++){float d[3],t;ray(c,(i*6-W*.5f)/F,(H*.5f-j*6)/F,d);lo[j*w+i]=march(c,d,.4f,520,&t,2,t*0+.55f)?t:1e9f;}
+ for(int j=0;j<h;j++)for(int i=0;i<w;i++){float d[3],t;ray(c,(i*6-W*.5f)/F,(H*.5f-j*6)/F,d);lo[j*w+i]=march(c,d,.4f,1500,&t,2,t*0+.55f)?t:1e9f;}
  #pragma omp parallel for schedule(dynamic,8)
  for(int j=0;j<H;j++)for(int i=0;i<W;i++){float d[3],t=1e9f;ray(c,(i-W*.5f+.5f)/F,(H*.5f-j-.5f)/F,d);int a=i/6,b=j/6;for(int y=MAX(0,b-1);y<=MIN(h-1,b+2);y++)for(int x=MAX(0,a-1);x<=MIN(w-1,a+2);x++)t=MIN(t,lo[y*w+x]);
-  float*o=img+3*(j*W+i);float tg=d[1]<-1e-4f?-c[1]/d[1]:1e9f;int hit=0;if(t<1e8f)hit=march(c,d,MAX(.3f,t-2.5f),MIN(tg,520),&t,4,0);
+  float*o=img+3*(j*W+i);float tg=d[1]<-1e-4f?-c[1]/d[1]:1e9f;int hit=0;if(t<1e8f)hit=march(c,d,MAX(.3f,t-2.5f),MIN(tg,1500),&t,4,0);
   if(hit){float p[3]={c[0]+d[0]*t,c[1]+d[1]*t,c[2]+d[2]*t},fine=t/F*1.6f,e=.03f+t/F*.8f;
    #define SF(X,Y,Zz)(sqrtf((X)*(X)+(Zz)*(Zz))-RR(X,Y,Zz,6,fine))
    float s=SF(p[0],p[1],p[2]),nx=SF(p[0]+e,p[1],p[2])-s,ny=SF(p[0],p[1]+e,p[2])-s,nz=SF(p[0],p[1],p[2]+e)-s,l=1/sqrtf(nx*nx+ny*ny+nz*nz+1e-12f);nx*=l;ny*=l;nz*=l;
@@ -39,10 +39,10 @@ void solid(int W,int H,const float*c,const float*q,float*img,float*Z){int w=W/6+
    float vq=fabsf(cr-.40f+.10f*sinf(Y*.035f+p[0]*.35f)),vv=ss(.026f+fine*.02f,0,vq)*(1/(1+fine*3))*ss(6,60,Y)*(.30f+.70f*powf(sinf(Y*.045f+p[0]*.3f-q[0]*1.8849556f),2));g=vv*(.35f+hg)*1.5f*q[4];C[0]+=g;C[1]+=g*.565f;C[2]+=g*.12f;
    float gx=q[5]-p[0],gy=q[6]-p[1],gz=q[7]-p[2],g2=gx*gx+gy*gy+gz*gz,gi=1/sqrtf(g2);g=cl((nx*gx+ny*gy+nz*gz)*gi*.8f+.2f)*ao*q[8]*160/(g2+120);C[0]+=g;C[1]+=g*.80f;C[2]+=g*.48f;
    for(int m=0;m<3;m++)C[m]*=k;
-   float cu=.08f+.34f*fbm(p[0]*1.6f,1.5f,p[2]*1.6f,4)*ss(13,4,fabsf(p[0])),yy=Y-3.3f-.5f*(fbm(p[0]*.35f,7,3,3)-.5f);if(p[2]<0){float in=ss(13.5f,11,fabsf(p[0]));float g3=expf(-powf(yy/cu,4))*in*q[3];C[0]+=g3*3.6f;C[1]+=g3*1.02f;C[2]+=g3*.18f;g3=expf(-yy*yy/7)*in*q[3]*.22f*ao;C[0]+=g3;C[1]+=g3*.40f;C[2]+=g3*.10f;}
+   float cu=.08f+.34f*fbm(p[0]*1.6f,1.5f,p[2]*1.6f,4)*ss(13,4,fabsf(p[0])),yy=Y-3.3f-.5f*(fbm(p[0]*.35f,7,3,3)-.5f);if(p[2]<0){float in=ss(13.5f,11,fabsf(p[0]));cu*=.25f+1.9f*q[9];float g3=expf(-powf(yy/cu,4))*in*q[3];C[0]+=g3*3.6f;C[1]+=g3*1.02f;C[2]+=g3*.18f;g3=expf(-yy*yy/7)*in*q[3]*.22f*ao;C[0]+=g3;C[1]+=g3*.40f;C[2]+=g3*.10f;}
    float hz=1-expf(-t/800);o[0]=L(C[0],.0045f,hz);o[1]=L(C[1],.023f,hz);o[2]=L(C[2],.041f,hz);Z[j*W+i]=t*(d[0]*c[9]+d[1]*c[10]+d[2]*c[11]);}
-  else if(tg<900){float x=c[0]+d[0]*tg,z=c[2]+d[2]*tg,r=sqrtf(x*x+(z+18)*(z+18)),n=fbm(x*.35f,z*.35f,2,tg<120?6:3),n2=fbm(x*.05f,z*.05f,5,4);float g=expf(-r/26)*q[2]*(.02f+1.25f*n*n)*.34f,f=1-expf(-tg/150);
-   float C[3]={.0032f+g,.0036f+g*.36f,.0050f+g*.10f};float m=.012f+.03f*n2+.10f*expf(-r/70)*q[2];o[0]=L(C[0],m*1.2f,f);o[1]=L(C[1],m*.75f,f);o[2]=L(C[2],m*.62f+.006f,f);Z[j*W+i]=tg*(d[0]*c[9]+d[1]*c[10]+d[2]*c[11]);}
+  else if(tg<4000){float x=c[0]+d[0]*tg,z=c[2]+d[2]*tg,r=sqrtf(x*x+(z+18)*(z+18)),n=fbm(x*.35f,z*.35f,2,tg<120?6:3),n2=fbm(x*.05f,z*.05f,5,4);float g=expf(-r/26)*q[2]*(.02f+1.25f*n*n)*.34f,f=1-expf(-tg/150);
+   float mo=q[1]*(.15f+1.5f*n*n)*(.012f+.035f*expf(-r/110)+.02f*expf(-r/600));float C[3]={.0022f+g+mo*.9f,.0026f+g*.36f+mo,.0036f+g*.10f+mo*1.15f};float m=(.012f+.03f*n2)*(.3f+.7f*q[1])+.10f*expf(-r/70)*q[2];o[0]=L(C[0],m*(.6f+.6f*q[2]),f);o[1]=L(C[1],m*.75f,f);o[2]=L(C[2],m*(1.1f-.45f*q[2])+.004f,f);Z[j*W+i]=tg*(d[0]*c[9]+d[1]*c[10]+d[2]*c[11]);}
  }free(lo);}
 void dome(int S,float*o){ /* the sky, looking straight up; the galaxy turns around the crown */
  #pragma omp parallel for schedule(dynamic,8)
@@ -56,7 +56,7 @@ typedef struct{float x0,y0,x1,y1,w0,w1,z0,z1,s[3],v[3],m[3],len,id;int lv;}St;st
 void boughs(int W,int H,const float*c,const float*q,int n,const float*s,float*img,float*Z){St*S=malloc(sizeof(St)*n);int m=0;float F=c[12];
  for(int i=0;i<n;i++,s+=10){float a[3],b[3],d[3];for(int k=0;k<3;k++){a[k]=s[k]-c[k];b[k]=s[3+k]-c[k];d[k]=s[3+k]-s[k];}
   #define PX(v,K)(v[0]*c[K]+v[1]*c[K+1]+v[2]*c[K+2])
-  float za=PX(a,9),zb=PX(b,9),ra=s[6],rb=s[7];const float NZ=.6f;if(za<NZ&&zb<NZ)continue;if(za<NZ){float k=(NZ-za)/(zb-za);for(int m_=0;m_<3;m_++)a[m_]=L(a[m_],b[m_],k);ra=L(ra,rb,k);za=NZ;}else if(zb<NZ){float k=(NZ-zb)/(za-zb);for(int m_=0;m_<3;m_++)b[m_]=L(b[m_],a[m_],k);rb=L(rb,ra,k);zb=NZ;}St*o=S+m;o->x0=W*.5f+F*PX(a,3)/za;o->y0=H*.5f-F*PX(a,6)/za;o->x1=W*.5f+F*PX(b,3)/zb;o->y1=H*.5f-F*PX(b,6)/zb;o->w0=ra*F/za;o->w1=rb*F/zb;float M=MAX(o->w0,o->w1)+2;
+  float za=PX(a,9),zb=PX(b,9),ra=s[6],rb=s[7];const float NZ=.6f;if(za<NZ&&zb<NZ)continue;if(za<NZ){float k=(NZ-za)/(zb-za);for(int m_=0;m_<3;m_++)a[m_]=L(a[m_],b[m_],k);ra=L(ra,rb,k);za=NZ;}else if(zb<NZ){float k=(NZ-zb)/(za-zb);for(int m_=0;m_<3;m_++)b[m_]=L(b[m_],a[m_],k);rb=L(rb,ra,k);zb=NZ;}{float t=-(a[0]*d[0]+a[1]*d[1]+a[2]*d[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]+1e-6f),g=0;t=cl(t);for(int k=0;k<3;k++){float e=a[k]+d[k]*t;g+=e*e;}float lim=MAX(s[6],s[7])*2.2f+2.5f;if(g<lim*lim)continue;}St*o=S+m;o->x0=W*.5f+F*PX(a,3)/za;o->y0=H*.5f-F*PX(a,6)/za;o->x1=W*.5f+F*PX(b,3)/zb;o->y1=H*.5f-F*PX(b,6)/zb;o->w0=ra*F/za;o->w1=rb*F/zb;float M=MAX(o->w0,o->w1)+2;
   if(MAX(o->x0,o->x1)<-M||MIN(o->x0,o->x1)>W+M||MAX(o->y0,o->y1)<-M||MIN(o->y0,o->y1)>H+M)continue;o->z0=za;o->z1=zb;float l=1/sqrtf(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]),vl=0;o->len=1/l;for(int k=0;k<3;k++){o->m[k]=(s[k]+s[3+k])*.5f;o->v[k]=-(a[k]+b[k])*.5f;vl+=o->v[k]*o->v[k];}vl=1/sqrtf(vl);for(int k=0;k<3;k++){o->v[k]*=vl;d[k]*=l;}
   o->s[0]=d[1]*o->v[2]-d[2]*o->v[1];o->s[1]=d[2]*o->v[0]-d[0]*o->v[2];o->s[2]=d[0]*o->v[1]-d[1]*o->v[0];float sl=1/sqrtf(PX(o->s,0)*0+o->s[0]*o->s[0]+o->s[1]*o->s[1]+o->s[2]*o->s[2]+1e-9f);for(int k=0;k<3;k++)o->s[k]*=sl;
   /* make the side vector agree with the screen */float sx=PX(o->s,3),sy=-PX(o->s,6),px=-(o->y1-o->y0),py=o->x1-o->x0;if(sx*px+sy*py<0)for(int k=0;k<3;k++)o->s[k]=-o->s[k];o->id=s[9];o->lv=s[8];m++;}

@@ -1,0 +1,72 @@
+"""THE LAST TREE. 52 seconds: two of darkness, then fifteen bars of 3 1/3 seconds. It ends in the dark it began in.
+    python film.py --render 0 24 out.mp4      frames 0 to 23          python film.py 3,9.5,14 [sheet.jpg]      stills      Q=.4 draws small"""
+import sys, os, math, subprocess, numpy as np, cv2
+import world as V, machines as M_, people as P_
+from world import W, H, Q, FPS, TAU, C, B, L, F, P, ss, pj, place, ring, f32, xx, yy, PchipInterpolator
+BAR = 10 / 3; q = BAR / 4; DUR = 2 + 15 * BAR; FRAMES = 1248; bar = lambda n, b=0.: 2 + (n - 1) * BAR + b * q
+# what is on screen, and from when
+HIT, STOP, CHOP1, BEHIND, CHOP2, FACE, EYES, HAND, BURST, FALL, STILL, GLOVE, DARK = 2., bar(3), 13.25, bar(5), 19.92, bar(7), bar(9), bar(11), bar(12), bar(13), bar(14), 48.4, 51.1
+OLD = BURST - 13.36                                                            # the burst and the fall keep the clock they were first drawn to
+RUSH = PchipInterpolator([1.5, 2, 3.6, 4.8, 6.0, 7.0, 7.8, 8.35, 8.75, 9.4, 14], [620, 620, 611, 572, 452, 292, 158, 92, 76, 74, 71]); LIFT = PchipInterpolator([2, 4, 6.5, 8.75, 14], [20, 15, 6.5, 2.6, 2.6]); TILT = PchipInterpolator([2, 4.5, 8.0, 9.6, 13.4, 14], [10.5, 10, 13, 21, 41, 42]); LENS = PchipInterpolator([2, 4, 7.5, 8.75, 14], [1650, 1650, 960, 911, 911])
+def ground(d, y, tilt, foc, sway=0.): e = math.radians(tilt); return place([sway, y, -d], [sway * .3, y + math.sin(e) * 100, -d + math.cos(e) * 100], foc)
+DIE = np.clip(.62 * V.LD / 165 + .55 * (.5 + .25 * np.sin(V.LP[:, 0] * .06 + 1.3 * np.sin(V.LP[:, 1] * .05)) + .25 * np.sin(V.LP[:, 2] * .055 + 2)) + .10 * V.LH - .12, 0, 1.2) * 5.2 + EYES + 1.1; g_ = np.random.default_rng(77)
+FALLS = np.where(np.arange(V.NF) < 640, BURST + .1 + V.FB, STOP + 1.2 + g_.random(V.NF) * 4.4); FALLS[820:] = STILL - 3.2 + g_.random(V.NF - 820) * 3.0
+def work(T):
+    """the clock of the machines: a frenzy, then nothing"""
+    return float(np.interp(T, [STOP, STOP + 1, CHOP1, FACE], [0, .9, 4.6, 12]))
+def spray(img, T, x, y, n, ang, wide, sp, power, seed=0, g=1500.):
+    """the light it bleeds"""
+    r = np.random.default_rng(seed); ph = r.random(n); life = .22 + .5 * r.random(n); k = np.floor(T / life + ph); a = (T / life + ph - k) * life; j = (np.sin(k * 127.1 + ph * 311.7) * 43758.5453) % 1; th = np.radians(ang + wide * (j - .5) * 2 * (.4 + .6 * r.random(n))); v = sp * (.35 + r.gamma(2, .45, n)); pos = lambda u: np.stack([x + np.cos(th) * v * u + 8 * (j - .5), y + np.sin(th) * v * u + g * .5 * u * u], 1); p, o = pos(a) * Q, pos(np.maximum(a - .022, 0)) * Q; w = (2.0 + 5.5 * r.random(n) ** 4) * Q; col = np.where(r.random(n)[:, None] < .7, C('ffc65c')[None], C('fff0c4')[None]) * ((1 - a / life) * power * (.5 + 1.6 * r.random(n)))[:, None]
+    s = np.concatenate([o, p, w[:, None] * .4, w[:, None], col], 1).astype(f32); o = np.zeros((H, W, 3), f32); L.rays(W, H, n, P(s), P(o)); return img + o + B(o, 2) * 1.0 + B(o, 12) * 1.1
+def lamp(img, x, y, r, p, c='ffc060'): d = np.hypot(xx / Q - x, yy / Q - y) / r; return img + ((np.exp(-d * d) * .9 + np.exp(-d * .9) * .35) * p)[..., None].astype(f32) * C(c)
+def lay(img, r, back=0.):
+    c, a = r; a = a[..., None]; img = img * (1 - a) + c * a
+    if back: k = c * a; img = img + (B(k, 7) * .22 + B(k, 30) * .40 + B(k, 90) * .35) * back
+    return img.astype(f32)
+def swarm(img, c, T, rise, look=0., speed=True, deep=1.): w = work(T); a = M_.draw(c, T, w, (work(T + .5 / FPS) - work(T - .5 / FPS)) if speed else 0., rise, look)[..., None]; return img * (1 - a * .985 * deep)
+def shot(T):
+    beat = ((T - 2) / q) % 1; hit = math.exp(-beat * 5); eight = math.exp(-((beat * 2) % 1) * 4)
+    if T < HIT or T >= 51.7: return np.zeros((H, W, 3), f32)
+    if T < CHOP1:                                                              # from the edge of the world to its foot
+        d, y = float(RUSH(T)), float(LIFT(T)); v = float(RUSH(T + .02) - RUSH(T - .02)) / .04; jolt = math.exp(-(T - 8.62) * 6) * math.sin((T - 8.62) * 55) * (T > 8.62); shake = min(1, abs(v) / 190); y += jolt * .35 + shake * .10 * math.sin(T * 71); c = ground(d, y, float(TILT(T)) + jolt * .5 + shake * .25 * math.sin(T * 83), float(LENS(T)), 1.6 * math.sin(T * .7) * shake); rise = float(ss(STOP + .15, STOP + 3.6, T)); on = float(ss(STOP, STOP + 1.6, T)); w = work(T)
+        fl = 1. + (1.6 * math.exp(-(T - HIT) * 4.5)); img, Z = V.world(c, T, (0, 0, abs(v)), crown=1.0 * fl, fire=.95 * on * (.85 + .15 * eight), saw=1.1 * on * rise, cut=.08 + .32 * rise, hitv=eight, vein=.7, drift=26 * w, spin=.10 * w, dust=1.0 * on, sparks=.8 * on * rise, falls=FALLS, hazy=.75); return swarm(img, c, T, rise) if T > STOP else img
+    if T < BEHIND:                                                             # the arm
+        u = T - CHOP1; fl = .72 + .28 * math.sin(T * 97) * math.sin(T * 61); bite = float(ss(.35, .65, u)); c = place([-15.5 + .3 * u, 5.2, -41.5], [3.5, 5.6, -24], 1000); img, Z = V.world(c, T, crown=.25, fire=.35, saw=0, vein=.9, stars=.3, sky=.35, hazy=.3); X_ = 945 + 34 * ss(0, 1, math.sin(T * 4)); img = lamp(img * .8, X_ + 40, 1075, 210, (.35 + 1.25 * bite) * fl); img = lay(img, P_.arm(T, (.30 + .75 * bite) * fl)); img = spray(img, T, X_, 1072, 420, 205, 42, 1150, 2.6 * bite, 1); img = spray(img, T, X_, 1072, 160, 268, 34, 1300, 2.0 * bite, 2); k = 1 + .010 * math.sin(T * 120) * bite; return cv2.warpAffine(img, np.array([[1.02, 0, -11 * Q + 5 * Q * math.sin(T * 131)], [0, 1.02, -19 * Q + 5 * Q * math.sin(T * 107)]], f32), (W, H), borderMode=cv2.BORDER_REPLICATE)
+    if T < CHOP2:                                                              # behind her, over the edge
+        u = T - BEHIND; D = CHOP2 - BEHIND; s = float(ss(0, D, u)); c = place(ring(196, 9.6 - .4 * s, 206) + V.tan_ * (13 - 1.5 * s), ring(196, 9.6, 206) + V.tan_ * -30 + V.out * 5 + [0, -35 - 5 * s, 0], 860); wince = max(math.exp(-(u - a) * 5) * (u > a) * k for a, k in ((1.67, .45), (2.5, .35), (3.33, 1.), (3.9, .7))); gl = .80 - .10 * s - .30 * wince * (.6 + .4 * math.sin(T * 70)); img, Z = V.world(c, T, crown=.85, fire=0, vein=.7 + 1.2 * wince, falls=FALLS, stars=1, hazy=.45)
+        b = pj(c, [0, 0, -22]); k = c[12] / max(b[2], 5); 
+        if b[2] > 5:                                                           # the site, far down: embers that never stand still
+            r = np.random.default_rng(int(T * 12)); r0 = np.random.default_rng(5); n = 420; k0 = r0.random(n) ** .7 * 230; p = (-V.tan_)[None] * (k0 + 6)[:, None] + V.out[None] * (r0.normal(0, 1, n) * (14 + k0 * .28))[:, None] + r.normal(0, .5, (n, 3)) * [1, 0, 1]; pw = r.random(n) ** 3 * 3.4; o = np.zeros((H, W, 3), f32); L.lights(W, H, P(c), n, P(np.concatenate([p, np.full((n, 1), .5), C('ffa04a')[None] * pw[:, None]], 1).astype(f32)), None, F(1.2 * 2 * Q), F(5 * 2 * Q), P(o)); img = img + o + B(o, 3) * 1.2 + B(o, 18) * 1.6; img = lamp(img, b[0] / Q, b[1] / Q, 46 * k / Q, .30 + .25 * hit, 'ff8a3c')
+        img = lamp(img, 1010, 760, 200, .18 * gl); return lay(img, P_.nape(T, gl, .15 + .85 * float(ss(.5, 3.2, u)), wince, 3.0 * math.sin(T * 60) * (wince + .15 * hit)), .55)
+    if T < FACE:                                                               # him, from behind and below
+        u = T - CHOP2; fl = .74 + .26 * math.sin(T * 91) * math.sin(T * 57); heave = float(ss(.1, .5, u) * (.75 + .25 * math.sin(T * 9))); c = place([-9.5, 1.6, -47 + .8 * u], [1.5, 13.5, -24], 930); img, Z = V.world(c, T, crown=.8, fire=.8, saw=1.5, cut=.85, hitv=eight, vein=.9, dust=.55, sparks=.6, falls=FALLS, hazy=.6); X_, Y_ = 905 + 16 * heave, 1062; img = lamp(img, X_ + 60, Y_, 250, .95 * fl); img = lay(img, P_.man(T, .95 * fl, heave)); img = spray(img, T, X_, Y_, 460, 222, 48, 1250, 2.4, 3)
+        r = np.random.default_rng(9); n = 40; a = (T * 1.6 + r.random(n)) % 1; x = 330 + 170 * r.random(n) + (r.random(n) - .7) * 420 * a; y = 640 + 200 * r.random(n) - 260 * a + 620 * a * a; s_ = np.stack([x * Q, y * Q, x * Q + 1, y * Q + 7 * Q, np.full(n, 1.5 * Q), np.full(n, 2.6 * Q)] + [np.full(n, v) * (1 - a) for v in (1.2, .95, .65)], 1).astype(f32); o = np.zeros((H, W, 3), f32); L.rays(W, H, n, P(s_), P(o)); img = img + o; return cv2.warpAffine(img, np.array([[1.02, 0, -11 * Q + 4 * Q * math.sin(T * 127)], [0, 1.02, -19 * Q + 4 * Q * math.sin(T * 101)]], f32), (W, H), borderMode=cv2.BORDER_REPLICATE)
+    if T < EYES:                                                               # her face
+        u = T - FACE; s = float(ss(0, 6.7, u)); c = place(ring(186, 22.5 - 1.6 * s, 200), ring(196, 5, 206) + V.tan_ * -5.6, 1000); mood = float(ss(2.0, 2.45, u) + ss(4.55, 5.0, u)); br = float(ss(2.3, 3.0, u) * ss(4.4, 3.2, u)); wn = math.exp(-abs(u - 1.25) * 7); gl = .84 - .16 * s - .22 * wn; img, Z = V.world(c, T, crown=.95 - .2 * s, vein=.7 + .8 * wn, falls=FALLS); img = img * (.62 + .2 * s); img = lamp(img, 430, 1000, 520, .10 * gl); img = lay(img, P_.front(T, gl, mood, br), .55)
+        if u > 2.95: r = np.random.default_rng(4); n = 520; b = 2.95 + .95 * r.random(n) ** .8; a = np.clip(u - b, 0, 9); al = (a > 0) * ss(0, .35, a) * ss(2.6, .9, a); ph = r.random(n) * TAU; x = 432 - 300 * (1 - np.exp(-a * .9)) * (.3 + 1.0 * r.random(n)) + 46 * a * np.sin(ph + a * 2.1); y = 905 + 20 * a - 130 * a * a * .32 * r.random(n) + 60 * (1 - np.exp(-a)) * np.cos(ph * 2 + a * 1.6); s_ = np.stack([x * Q, y * Q, x * Q + .5, y * Q + .5, np.full(n, 1.4 * Q), (1.8 + 2.2 * r.random(n)) * Q] + [al * v for v in (.62, .46, .24)], 1).astype(f32); o = np.zeros((H, W, 3), f32); L.rays(W, H, n, P(s_), P(o)); img = img + o + B(o, 3) * .9 + B(o, 16) * .9
+        return img
+    if T < HAND:                                                               # what she sees
+        u = T - EYES; s = float(ss(-1.5, 7.5, u)); c = place(ring(196, 15 + 14 * s, 205 + 6 * s), ring(196, 15 + 14 * s, 205) + V.out * 60 + V.tan_ * (-26 + 22 * s) + [0, 58 + 14 * s, 0], 860); left = 1 - float(ss(1.2, 6.4, u)); al = ss(DIE + .5, DIE, T); img, Z = V.world(c, T, crown=1.15 * (.18 + .82 * left), vein=.5 * left, stars=.30 + .70 * left, sky=.22 + .78 * left, alive=al, dead=T - DIE, falls=FALLS); return img
+    if T < BURST:                                                              # her hand
+        u = T - HAND; bl = float(ss(-.6, 1.7, u) * .62 * (1 - ss(2.35, 2.9, u) * .9)); pr = float(ss(1.75, 2.1, u)); pour = float(ss(2.1, 3.2, u)); c = place(ring(196, 14.2 - .6 * pr, 200), ring(196, 0, 201) + V.tan_ * 1.2, 911); gl = .62 - .22 * ss(0, 1.6, u) * (1 - pr) + .85 * pour; img, Z = V.world(c, T, crown=.25 + .5 * pour, vein=.25 + 3.4 * pour, stars=.2, sky=.2); img = img * (.55 + .6 * pour); X_, Y_ = 620, 860; r = np.hypot(xx / Q - X_, yy / Q - Y_); fr = 1500 * pour; img = img + (np.exp(-((r - fr) / 120) ** 2) * .30 * pour * (1 - pour * .4) + np.exp(-r / 330) * .55 * pour)[..., None].astype(f32) * C('ffcf74'); return lay(img, P_.hand(T, float(gl), bl, pr), .45) + float(ss(3.0, 3.33, u)) * .30 * C('fff0cc')
+    if T < STILL:                                                              # everything she has; and down with it
+        t = T - OLD; t = t if t < 16.67 else 16.67 + (T - FALL) / (STILL - FALL) * 3.33; c = V.camera(t); v = (V.camera(t + .02)[:3] - V.camera(t - .02)[:3]) / .04; k = 1 - float(ss(FALL - .6, STILL - .5, T)); wv = T - BURST; al = np.clip(ss(V.LH * 2.6 + FALL - .4, V.LH * 2.6 + FALL - .7, T), 0, 1); return V.world(c, T, v * 1.2, crown=(1.5 * (.30 + .70 * k)) * (.10 + .90 * k), gl=.35 + 1.0 * math.exp(-wv * 1.1), vein=.7 * k, wave=wv, stars=k, sky=.10 + .90 * k, alive=al, falls=FALLS, her=T < FALL + 1.2, fire=.35 * (1 - k), hazy=.8, dust=.30 * float(ss(FALL + 2.2, STILL, T)))[0]
+    u = T - STILL; end = float(ss(DARK, DARK - .9, T))
+    if T < GLOVE:                                                              # they have stopped. they are all looking up
+        c = ground(74 - .5 * u, 2.4, 41 - 19 * float(ss(-.4, 1.9, u)), 911); img, Z = V.world(c, T, crown=.05, vein=0, stars=.0, sky=.10, alive=np.zeros(len(V.LP), f32), fire=.35, dust=.36, hazy=.5, falls=FALLS); img = swarm(img, c, T, 1., 1., False, .97); p = np.array([[-3.6 + 1.1 * math.sin(u * 1.5), 21 - 6.1 * u, -51.]]); s_ = np.concatenate([p, [[.10]], C('ffe2a0')[None] * 7], 1).astype(f32); o = np.zeros((H, W, 3), f32); L.lights(W, H, P(c), 1, P(s_), None, F(2.6 * 2 * Q), F(8 * 2 * Q), P(o)); return img + o + B(o, 4) * 3 + B(o, 22) * 9 + B(o, 80) * 14
+    u = T - GLOVE; x, y = 540 + 70 * math.cos(u * 2.6) * ss(1.5, 0, u), 420 + 940 * float(ss(-.35, 1.45, u)); alive = ss(DARK - .15, DARK - .75, T) * (1 + .8 * math.exp(-((T - DARK + .95) / .10) ** 2)); a = float(alive) * (.92 + .08 * math.sin(T * 23)); img = np.zeros((H, W, 3), f32) + C('05060a') * .6; img = lay(img, P_.glove(T, x, y - 26, 1.25 * a)); o = lamp(np.zeros((H, W, 3), f32), x, y, 9, 5.5 * a, 'ffe9b0'); return (img + o + B(o, 5) * .9 + B(o, 40) * .9 + B(o, 130) * .7) * (1 if T < DARK else end)
+def text(im, T):
+    a = float(ss(.25, .7, T) * ss(1.98, 1.75, T))
+    if a <= 0: return im
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.truetype('assets/ReenieBeanie.ttf', int(122 * Q)); m = Image.new('L', (W, H)); d = ImageDraw.Draw(m); [d.text((W / 2, y * Q), s, font=f, fill=255, anchor='mm') for y, s in ((890, 'Every star you see'), (1000, 'is one of her leaves'))]; m = (np.asarray(m, f32) / 255 * a)[..., None]; return (im * (1 - m) + np.array([255, 246, 224], f32) * m).astype(np.uint8)
+def frame(i): T = i / FPS; return text(V.grade(shot(T), T), T)
+def main(argv):
+    if argv[0] == '--render':
+        a, b, o = int(argv[1]), int(argv[2]), argv[3]; tmp = o + '.tmp.mp4'; p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', tmp], stdin=subprocess.PIPE)
+        for i in range(a, b): p.stdin.write(frame(i).tobytes())
+        p.stdin.close()
+        if p.wait(): sys.exit('ffmpeg stopped')
+        os.replace(tmp, o)
+    else: s = [frame(round(float(x) * FPS)) for x in argv[0].split(',')]; n = int(os.environ.get('COLS', 6)); s += [s[0] * 0] * (-len(s) % n); cv2.imwrite(argv[1] if len(argv) > 1 else '/tmp/lt.jpg', np.vstack([np.hstack(s[i:i + n]) for i in range(0, len(s), n)])[..., ::-1], [1, 92])
+if __name__ == '__main__': main(sys.argv[1:])

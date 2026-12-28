@@ -1,8 +1,6 @@
 name: THE LAST TREE
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 20 28 12 *"      # 3:00 in the morning of 29 December in Vietnam
 permissions:
   contents: write
 jobs:
@@ -26,5 +24,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create last-tree --repo "$GITHUB_REPOSITORY" --title "THE LAST TREE" --notes "Twenty seconds, rendered from the code in this repository." 2>/dev/null || true
-          gh release upload last-tree out/THE_LAST_TREE_20s.mp4 --repo "$GITHUB_REPOSITORY" --clobber
+          gh release create last-tree --repo "$GITHUB_REPOSITORY" --title "THE LAST TREE" --notes "Fifty-two seconds, rendered from the code in this repository." 2>/dev/null || true
+          gh release upload last-tree out/THE_LAST_TREE.mp4 --repo "$GITHUB_REPOSITORY" --clobber
