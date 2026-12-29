@@ -1,7 +1,9 @@
 """The swarm: black shapes only, but every one of them is a machine at work, and time runs many times too fast.
 draw(cam, T, w, rise, look) returns how black each pixel is. w: the clock of the work (stops when they stop); rise: 0 to 1, how much of it has come out of the dust; look: heads up."""
 import numpy as np, math, cairocffi as cairo
-from world import W, H, Q, TAU, ss, pj, f32
+from world import W, H, Q, TAU, ss, pj, f32, wall
+OFF = 66.                                                                      # the roots reach this much farther than the lanes were drawn for
+WA = np.array([[max(wall(a + d, y) for d in (-6, 0, 6)) + 1.5 for y in range(8, 64, 4)] for a in range(-64, 65, 8)])
 S = 1.45                                                                       # how big the vehicles are, against people
 def E(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
 def poly(c, *p): c.move_to(*p[0]); [c.line_to(*a) for a in p[1:]]; c.close_path(); c.fill()
@@ -52,6 +54,7 @@ POSTS = [(digger, -39, -13.5, 1, 1.15), (digger, -37, 14.5, -1, 1.15), (dozer, -
 CRANES = [(-17.5, -38, 43, 25, 1.35, 0.4), (19.5, -35, 54, 28, -1.1, 2.2), (-33, -14, 62, 30, .9, 4.), (36, -10, 48, 26, 1.2, 1.)]
 g_ = np.random.default_rng(3); MEN = [(x, z, int(g_.integers(0, 3)), g_.random()) for x, z in zip(g_.uniform(-21, 21, 46), g_.uniform(-53, -27, 46))]
 def shape(cam, T, w, rise, look, still):
+    base = cam; cam = cam.copy(); cam[2] += OFF
     sf = cairo.ImageSurface(cairo.FORMAT_A8, W, H); c = cairo.Context(sf); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_source_rgba(0, 0, 0, 1)
     def l3(a, b, wd):
         P = pj(cam, np.array([a, b], float))
@@ -62,14 +65,15 @@ def shape(cam, T, w, rise, look, still):
         if p[2] < 3 or a <= .01: return
         k = cam[12] / p[2] * s; c.push_group(); c.save(); c.translate(p[0], p[1]); c.scale(k * fl, -k); fn(c); c.restore(); c.pop_group_to_source(); c.paint_with_alpha(a); c.set_source_rgba(0, 0, 0, 1)
     # scaffolding, climbing the trunk while we watch
-    top = 50 * E((rise - .12) / .88); A = np.radians(np.arange(-64, 65, 8)); R_ = lambda y: 10.5 + 19 * math.exp(-y / 12) + 8 * math.exp(-y / 90) - 1
+    top = 50 * E((rise - .12) / .88); A = np.radians(np.arange(-64, 65, 8)); R_ = lambda y, i: float(np.interp(max(y, 10), np.arange(8, 64, 4), WA[i])); far = cam; cam = base
     if top > 1:
         for i, a in enumerate(A):
-            h = max(0, top - 5 * abs(math.sin(i * 1.7))); ys = np.arange(0, h, 3.2); p = [(math.sin(a) * R_(y), y, -math.cos(a) * R_(y)) for y in ys]
+            h = max(0, top - 5 * abs(math.sin(i * 1.7))); ys = np.arange(0, h, 3.2); p = [(math.sin(a) * R_(y, i), y, -math.cos(a) * R_(y, i)) for y in ys]
             for j in range(len(p) - 1): l3(p[j], p[j + 1], .17)
             if i < len(A) - 1:
-                b = A[i + 1]; o = [(math.sin(b) * R_(y), y, -math.cos(b) * R_(y)) for y in ys]
+                b = A[i + 1]; o = [(math.sin(b) * R_(y, i + 1), y, -math.cos(b) * R_(y, i + 1)) for y in ys]
                 for j in range(1, len(p)): l3(p[j], o[j], .13 if j % 2 else .30); (l3(p[j - 1], o[j], .08) if (i + j) % 2 else l3(o[j - 1], p[j], .08))
+    cam = far
     # tower cranes, built and then swinging
     for i, (x, z, h, l, sp, ph) in enumerate(CRANES):
         g = E((rise - .06 * i) / .5); hh = h * g

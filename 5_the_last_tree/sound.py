@@ -64,32 +64,44 @@ def score():
     site(STOP + .4, CHOP1, .95); [N('cellosp', (38, 38, 45, 38, 41, 38, 40, 38)[j % 8], STOP + .4 + j * q / 4, q * .3, .30 + .010 * j, f=.2) for j in range(20)]; band(4, 0, 1.45, Dm, .62, ('bass', 'horn', 'pulse'), True); N('mute', 74, 11.3, 1.9, .34, a=1.2, rel=.08); N('horn', 57, 10.3, 2.9, .44, a=1.6, rel=.08)
     # him
     for t, n, o, v in ((CHOP1, '3-118972-A', .42, .52), (CHOP2, '3-118972-B', .02, .56)): cutsaw(t, BEHIND - CHOP1, v, n, o); cutsaw(t, BEHIND - CHOP1, v * .55, '4-169127-B', .1 if t < 15 else 1.4, pan=.1); boom(t, .7); sub(t, 1.4, 38.9, .7); noise(t + .35, 1.6, .10, 2500, 9000, lambda x: .5 + .5 * np.sin(x * 60) ** 2)
-    # her, and all of it far below
+    # her, and all of it far below. from here on every note is a violin
     for t in (BEHIND, FACE): site(t, t + (CHOP2 - BEHIND if t < 18 else 6.4), .85 if t < 18 else .50, True)
     cutsaw(BEHIND, 4.4, .085, '5-170338-A', .1, 1300, -.2); cutsaw(BEHIND + 3.3, 1.3, .10, '3-118972-A', 3.4, 1700, .1); cutsaw(FACE, 4.9, .045, '5-170338-A', .05, 1000, -.1); cutsaw(FACE + 1.2, 1., .05, '3-118972-A', 3.5, 1200)
-    noise(BEHIND, 4.6, .016, 200, 1100); noise(FACE, 20., .012, 200, 1000, lambda x: .6 + .4 * np.sin(2 * np.pi * x * 4)); [N(i, m, at(5), 4.5, v, a=1.2, rel=.12) for i, m, v in (('viola', 62, .26), ('violins', 69, .26), ('cello', 50, .26))]
+    noise(BEHIND, 4.6, .016, 200, 1100); noise(FACE, 20., .012, 200, 1000, lambda x: .6 + .4 * np.sin(2 * np.pi * x * 4))
     for i in range(5): u = T(.5); [put('drum', np.sin(2 * np.pi * 52 * u * (1 - .1 * u)) * np.exp(-u * 13) * np.clip(u * 300, 0, 1) * g, BEHIND + .5 + i * .9 + s, 1, 0, .4, .5) for s, g in ((0, .34), (.22, .22))]                          # the heart in the trunk
-    [piano(*n) for n in ((7, .1, 74, .30), (7, .1, 50, .24), (7, 1.5, 72, .24), (7, 2.5, 69, .27), (8, 0, 70, .28), (8, 0, 46, .22), (8, 2, 69, .22), (8, 3, 65, .22))]
-    noise(FACE + 2.25, .6, .020, 900, 5200, lambda x: x ** 1.4 * (1 - x) ** .3 * 1.4); noise(FACE + 2.9, 1.8, .062, 380, 3000, lambda x: np.clip(x * 7, 0, 1) * (1 - x) ** 1.5); N('violins', 74, FACE + 4.4, 2.4, .26, a=1.4); N('viola', 65, FACE + 4.4, 2.4, .24, a=1.4)
-    # what she sees: a full sky, and an orchestra that loses its players
-    band(9, 0, 2, Bb, .54, ('bass', 'cello', 'strings', 'horn', 'harp', 'sopr')); band(9, 2, 2, F_, .52, ('cello', 'strings', 'horn', 'harp')); band(10, 0, 2, Gm, .46, ('cello', 'strings', 'harp')); N('viola', 57, at(10, 2), 1.7, .28, a=.2); N('cello', 45, at(10, 2), 1.7, .28, a=.2)
-    for b, bt, d, m, v in ((9, 0, 1.5, 77, .5), (9, 1.5, .5, 79, .48), (9, 2, 1.5, 81, .5), (9, 3.5, .5, 79, .44), (10, 0, 1.5, 77, .42), (10, 1.5, .5, 74, .38), (10, 2, 1.9, 73, .34)): N('solo', m, at(b, bt), d * q * 1.1, v, a=.08, w=.5, f=.7); (N('flute', m, at(b, bt), d * q, v * .5, a=.06, w=.5, f=.6) if b == 9 else None)
-    g = np.random.default_rng(8)
-    for i in range(70): t = EYES + 1.4 + 5.0 * g.random() ** .8; noise(t, .05 + .07 * g.random(), .010 + .02 * g.random(), 2200, 8000, lambda x: (1 - x) ** 3, g.uniform(-.8, .8), .5)                      # leaves, going out
-    # her hand
-    piano(11, .05, 62, .26); piano(11, 1.05, 61, .22, 2.); hit('low', HAND + 1.95, .5, 0, .5, .9); N('sopr', 81, HAND + 1.9, 1.5, .24, a=1., w=.5, f=1.); [N(i, m, HAND + 1.95, 1.36, v, a=1.2, rel=.06) for i, m, v in (('violins', 81, .7), ('violins', 73, .6), ('horn', 57, .7), ('cello', 45, .7), ('bass', 33, .7), ('mute', 69, .5))]
-    x = K.rawhit('timproll', 2.4, .60); n = min(len(x), int(1.4 * SR)); put('soul', x[:n] * np.linspace(.03, 1, n)[:, None] ** 1.5, BURST - n / SR, 1, 0, .35, .3); x = K.rawhit('cym', 1.4, .34)[::-1]; put('fx', x * np.linspace(0, 1, len(x))[:, None] ** 2.4, BURST - len(x) / SR, 1, 0, .4, .4)
-    # everything she has
-    sub(BURST, 3., 58.2, 1.); boom(BURST, 1.); put('fx', K.rawhit('cym', 2.8, .50), BURST, 1, 0, .4, .5); band(12, 0, 2, Bbh, 1.); band(12, 2, 1, F_, .96); band(12, 3, 1, C_, .98); band(13, 0, 2, Gm, .84); band(13, 2, 2, A_, .56, ('bass', 'cello', 'strings', 'harp'))
-    tune([(12, 0, 1.5, 86, 1.), (12, 1.5, .5, 89, 1.), (12, 2, 1, 84, .96), (12, 3, .5, 81, .92), (12, 3.5, .5, 79, .92), (13, 0, 1.5, 82, .80), (13, 1.5, .5, 81, .70), (13, 2, 1, 79, .52), (13, 3, 1, 76, .36)])
-    for b, v in ((12, 1.), (13, .6)):
-        for bt, w in ((0, 1.), (1.5, .4), (2, .8), (3, .5), (3.5, .6)): hit('low' if bt in (0, 2) else 'mid', at(b, bt), v * w * .62 * (1 if b == 12 else 1 - bt * .2), 0, .3, .3)
-        for bt in (0, 2): N('timp', 0, at(b, bt), 1.4, v * .44)
-    noise(BURST, 2.4, .11, 250, 4200, lambda x: np.clip(x * 12, 0, 1) * (1 - x) ** 1.8, f=.5); noise(FALL, 3.6, .07, 200, 1900, lambda x: np.sin(np.pi * x) ** 1.4); S = [98, 94, 93, 89, 86, 84, 81, 77, 74]
-    for i in range(56): t = BURST + .2 + g.gamma(1.6, 1.5); N(('glock', 'kawai', 'harp')[i % 3], S[int(g.integers(0, 7))], min(t, STILL + 1.2), 1.6, g.uniform(.05, .13) * (1.4 if i % 3 else 1), w=.7, f=.8)
-    # they switch it off. nobody says anything
+    noise(FACE + 2.25, .6, .020, 900, 5200, lambda x: x ** 1.4 * (1 - x) ** .3 * 1.4); noise(FACE + 2.9, 1.8, .062, 380, 3000, lambda x: np.clip(x * 7, 0, 1) * (1 - x) ** 1.5)
+    # one violin, low, that has something to say and cannot begin
+    for b, bt, d, m, v in ((5, .15, 1.6, 57, .34), (5, 1.8, 1.1, 62, .40), (5, 3., 1.4, 65, .46), (6, .5, .9, 64, .50)): sing(b, bt, d, m, v)
+    for b, bt, d, m, v in ((7, .0, 1.4, 69, .44), (7, 1.4, .6, 67, .42), (7, 2., 1.45, 65, .46), (7, 3.45, .55, 64, .40), (8, .0, 1.9, 62, .44), (8, 2., .95, 70, .50), (8, 3., 1.0, 69, .54)): sing(b, bt, d, m, v)
+    pad(7, 0, 4, (57, 62, 65), .20, 1.2); pad(8, 0, 2, (58, 62, 67), .22, .8); pad(8, 2, 2, (57, 61, 64), .26, .8)
+    # what she sees: eight violins, and they leave one after another
+    for b, bt, d, ch, v in ((9, 0, 2, (58, 65, 70, 74, 77), .40), (9, 2, 2, (57, 65, 69, 72, 77), .38), (10, 0, 2, (62, 67, 70), .30), (10, 2, 1.9, (57,), .22)): pad(b, bt, d, ch, v, .5)
+    for b, bt, d, m, v in ((9, 0, 1.4, 77, .62), (9, 1.4, .6, 79, .60), (9, 2, 1.4, 81, .66), (9, 3.4, .6, 79, .56), (10, 0, 1.4, 77, .52), (10, 1.4, .6, 74, .46), (10, 2, 1.9, 73, .42)): sing(b, bt, d, m, v, hall=.6); (sing(b, bt, d, m - 12, v * .5, hall=.6) if b == 9 else None)
+    g = np.random.default_rng(8); [N('solopz', int(g.choice([74, 77, 81, 86, 89])), EYES + .2 + k * q / 2 + g.uniform(-.02, .02), .6, .20 * (1 - k / 14), w=.6, f=.8) for k in range(13) if g.random() > k / 15]
+    for i in range(90): t = EYES + 1.4 + 5.0 * g.random() ** .8; noise(t, .05 + .07 * g.random(), .010 + .02 * g.random(), 2200, 8000, lambda x: (1 - x) ** 3, g.uniform(-.8, .8), .5)                      # leaves, going out
+    # her hand: bows that shiver, and then climb
+    for i, (m, v) in enumerate(((57, .30), (64, .28), (69, .26), (73, .24))):
+        N('violinstr', m, HAND, 1.95, v * .8, a=.6, w=.4); N('violinstr', m + 12 if m < 70 else m, HAND + 1.9, 1.42, v * 2.3, a=1.0, rel=.05, w=.4)
+    for k, m in enumerate((69, 71, 73, 74, 76, 77, 79, 81, 83, 85, 86, 88)): t = HAND + 2.12 + k * (1.2 / 12); N('violins', m if m <= 86 else m - 12, t, .16, .30 + .05 * k, a=.01); N('solo', m, t, .16, .34 + .05 * k, a=.01)
+    x = K.rawhit('cym', 1.4, .22)[::-1]; put('fx', x * np.linspace(0, 1, len(x))[:, None] ** 2.4, BURST - len(x) / SR, 1, 0, .4, .4)
+    # everything she has: the tune at last, whole, in every violin there is
+    sub(BURST, 2.6, 58.2, .8); boom(BURST, .55); noise(BURST, 2.4, .08, 250, 4200, lambda x: np.clip(x * 12, 0, 1) * (1 - x) ** 1.8, f=.5); noise(FALL, 3.6, .06, 200, 1900, lambda x: np.sin(np.pi * x) ** 1.4)
+    CH = [(12, 0, 2, (58, 65, 70, 74, 77), 1.), (12, 2, 1, (57, 65, 69, 72, 77), .98), (12, 3, 1, (60, 64, 67, 72, 76), 1.), (13, 0, 1, (57, 65, 69, 74, 77), 1.), (13, 1, 1, (58, 65, 70, 74), .92), (13, 2, 1, (55, 62, 67, 70, 76), .78), (13, 3, 1, (57, 61, 64, 69, 76), .60)]
+    for b, bt, d, ch, v in CH:
+        pad(b, bt, d, ch, v * .62, .05); [N('violinstr', m, at(b, bt), d * q * 1.02, v * .20, a=.05, w=.4) for m in ch[2:]]; ar = list(ch) + [m + 12 for m in ch[:3]]
+        for j in range(int(d * 6)): i = j % (2 * len(ar) - 2); m = ar[i if i < len(ar) else 2 * len(ar) - 2 - i]; t = at(b, bt) + j * q / 6 + G.uniform(-.004, .004); N('violinssp', m, t, q * .24, v * (.40 if j % 3 == 0 else .28), f=.3)
+    BIG = [(12, 0, 1.5, 86, 1.), (12, 1.5, .5, 89, 1.), (12, 2, 1., 88, .98), (12, 3, .5, 84, .94), (12, 3.5, .5, 88, 1.), (13, 0, .95, 93, 1.05), (13, .95, .55, 91, .98), (13, 1.5, .5, 89, .90), (13, 2, 1., 86, .80), (13, 3, .5, 85, .64), (13, 3.5, .5, 81, .54)]
+    for b, bt, d, m, v in BIG: sing(b, bt, d, m, v * 1.05, hall=.55); sing(b, bt, d, m - 12, v * .85, hall=.55); [N('violins', k if k <= 86 else k - 12, at(b, bt) + G.uniform(-.012, .012), d * q * 1.08, v * a_, a=.04, w=.45, f=.5) for k, a_ in ((m, .80), (m - 12, .85), (m - 16 if (m - 16) % 12 in (0, 2, 4, 5, 7, 9, 10) else m - 15, .42))]
+    for i in range(40): t = BURST + .2 + g.gamma(1.6, 1.4); N('solopz', int(g.choice([93, 89, 86, 84, 81, 77, 74])), min(t, STILL + .6), .8, g.uniform(.10, .24), w=.7, f=.8)
+    # they switch it off. one violin is left, and it does not finish
     cutsaw(STILL - 1.5, 1.2, .05, '3-118972-B', 3.0, 1500); x = clip('3-118972-B')[int(2.6 * SR):int(4.9 * SR)]; put('fx', edge(lp(x, 2400), .1, 1.2) * np.linspace(1, 0, len(x)) ** 1.5 * .09, STILL - .5, 1, .1, .5, .8); noise(STILL, 5.6, .010, 180, 800)
-    [piano(*n) for n in ((14, .9, 74, .27, 4.), (14, .9, 50, .20, 4.), (14, 2.2, 72, .21), (14, 3.2, 69, .22), (15, .6, 65, .22, 4.), (15, 1.9, 62, .20, 4.), (15, 1.9, 38, .20, 4.))]; N('solo', 74, at(14, 2.2), 2.6, .13, a=1.1, w=.6, f=.9); N('glock', 86, 50.18, 1.6, .09, w=.7, f=1.)
+    for b, bt, d, m, v in ((14, .8, 1.5, 69, .40), (14, 2.3, .7, 67, .36), (14, 3., 1.5, 65, .40), (15, .5, .8, 64, .34), (15, 1.3, 1.9, 62, .32)): sing(b, bt, d, m, v, hall=.6)
+def sing(b, bt, d, m, v, hall=.45):
+    """a violin alone: it leans into the note, and slides when the step is wide"""
+    t = at(b, bt); L = d * q * 1.10; v = v * (.60 if b < 11 else .46 if b > 13 else 1.); N('solo', m, t, L, v, a=.05 + .10 * min(1, d / 2), w=hall, f=hall * 1.4)
+    if d >= 1.: N('solo', m, t + .012, L, v * .35, a=.35, w=hall, f=hall * 1.5)
+def pad(b, bt, d, ch, v, a):
+    v = v * (.62 if b < 11 else 1.); [N('violins', m, at(b, bt) + G.uniform(0, .015), d * q * 1.06, v * (.9 if i else 1.), a=a, w=.45, f=.55) for i, m in enumerate(ch)]
 def warm(y): lo = np.stack([bp(y[:, i], 110, 320, 1) for i in (0, 1)], 1); hi = np.stack([hp(y[:, i], 6500, 1) for i in (0, 1)], 1); m = y.mean(1, keepdims=True); s = y - m; s = np.stack([hp(s[:, i], 220, 1) for i in (0, 1)], 1); return m + s * 1.28 + lo * .14 + hi * .22
 def make(path):
     K.setup([(0., D_)]); wind(); score()

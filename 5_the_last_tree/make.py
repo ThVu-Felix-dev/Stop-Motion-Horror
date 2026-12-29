@@ -1,8 +1,8 @@
-"""python make.py [--draft]    the picture, the music, and both together: out/THE_LAST_TREE.mp4      --draft: small and quick"""
+"""python make.py [--draft]    the picture, the music, and both together: out/THE_LAST_TREE.mp4      --draft: small and quick      Q=1.5 draws every frame larger than it is shown"""
 import os, sys, glob, subprocess, zipfile
 D = os.path.dirname(os.path.abspath(__file__)); os.chdir(D); draft = '--draft' in sys.argv; d = 'out/draft' if draft else 'out/full'; os.makedirs(d, exist_ok=True); os.makedirs('build', exist_ok=True); FR, PIECE = 1248, 24
 if not os.path.exists('build/instruments/bank.json'): zipfile.ZipFile('assets/instruments.zip').extractall('build/instruments')
-env = {**os.environ, 'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'}
+env = {'Q': '1.5', **os.environ, 'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'}
 if draft: env['Q'] = '.4'
 if '--piece' in sys.argv:                                                     # a worker: takes the next piece nobody has
     import film as F

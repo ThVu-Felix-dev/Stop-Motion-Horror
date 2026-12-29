@@ -12,16 +12,11 @@ A vertical film of 52 seconds, 1080x1920, 24 frames a second. It ends in the dar
 | `film.py` | the shots, in order, with their cameras |
 | `world.py`, `tree.c` | the tree, the sky, clouds, dying leaves, falling stars |
 | `machines.py` | cranes, trucks, mixers, dozers, scaffolding, crowds, all in time lapse |
-| `people.py` | the worker and the girl, close |
-| `sound.py` | machines and orchestra |
+| `pen.py` | the man and the girl: a pencil line, drawn again eight times a second |
+| `sound.py` | machines, real chainsaws, and a violin that is her voice |
 | `soundkit.py`, `orchestra.py` | drums, mixing, instruments |
 
-## Drawings that replace the stand-ins
-
-Put them in `assets/pictures`, ink on flat green, as png, jpg or webp. The film finds them by name:
-`worker_arm`, `worker_back`, `worker_glove`, `girl_down`, `girl_sigh`, `girl_far` (the last three together), `girl_back`, `girl_hand`.
 
 ## Sources
 
 Instruments: VSCO 2 CE and VCSL, both CC0. Chainsaws: freesound 118972 by esperri, 169127 by fkurz, 170338 by micadoe, all CC0, as cut for ESC-50.
-`girl.webp` comes from a drawing made with Gemini for DAD, LOOK.
