@@ -1,0 +1,44 @@
+name: MOM, I NEED
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    defaults:
+      run:
+        working-directory: 6_mom_i_need
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2 && pip install -r requirements.txt
+      - run: python make.py --part ${{ matrix.part }}/14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pieces-${{ matrix.part }}
+          path: 6_mom_i_need/out/pieces/*.mp4
+          retention-days: 3
+  join:
+    needs: draw
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 6_mom_i_need
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2 && pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pieces-*', path: 6_mom_i_need/out/pieces, merge-multiple: true }
+      - run: python make.py --join
+      - run: gh release view mom-i-need || gh release create mom-i-need --title "MOM, I NEED" --notes "The finished film"
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: gh release upload mom-i-need out/MOM_I_NEED.mp4 --clobber
+        env: { GH_TOKEN: '${{ github.token }}' }
