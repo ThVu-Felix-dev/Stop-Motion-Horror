@@ -1,0 +1,44 @@
+name: MOON SEA
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    defaults:
+      run:
+        working-directory: 7_moon_sea
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: sudo apt-get update && sudo apt-get install -y libxrender1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libsm6 libice6 libgl1 libegl1 libgomp1 && pip install -r requirements.txt
+      - run: python make.py --part ${{ matrix.part }}/20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: 7_moon_sea/out/frames/*.jpg
+          retention-days: 3
+  join:
+    needs: draw
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 7_moon_sea
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg && pip install numpy scipy
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'frames-*', path: 7_moon_sea/out/frames, merge-multiple: true }
+      - run: python make.py --join
+      - run: gh release view moon-sea || gh release create moon-sea --title "MOON SEA" --notes "The finished scene"
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: gh release upload moon-sea out/MOON_SEA.mp4 --clobber
+        env: { GH_TOKEN: '${{ github.token }}' }
